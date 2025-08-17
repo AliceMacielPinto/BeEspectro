@@ -1,0 +1,32 @@
+﻿using Microsoft.EntityFrameworkCore;
+using BeEspectro.Models;
+using static BeEspectro.Models.ClassBeEspectro;
+
+namespace BeEspectro.Data
+{
+    public class AppDbContext : DbContext
+    {
+        // Aqui define a tabela Users
+        public DbSet<User> Users { get; set; }
+
+        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        {
+            // Cria o banco/tabelas se ainda não existir
+          //  Database.EnsureCreated();
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // configurações adicionais da tabela Users
+            modelBuilder.Entity<User>().HasKey(u => u.UserId); // chave
+
+
+            // tornar CPF único
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.CPF)
+                .IsUnique();
+        }
+    }
+}

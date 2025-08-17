@@ -1,0 +1,76 @@
+﻿using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
+using System.Collections.Generic;
+using System.Security.Policy;
+using System.ComponentModel.DataAnnotations;
+using System.Net;
+
+namespace BeEspectro.Models
+{
+    public class ClassBeEspectro
+    {
+        public class User
+        {
+            public int UserId { get; set; }
+            public string Name { get; set; }
+            public string LastName { get; set; }
+            public DateTime? DateOfBirth { get; set; }
+            public string CPF { get; set; }
+            public string PhoneNumber { get; set; }
+            public string Phone { get; set; }
+            public string Email { get; set; }
+            public string Photo { get; set; }
+            public string LegalGuardian { get; set; }
+            public string LoginUser { get; set; }
+            public string Password { get; set; }
+            public int TypeOfUser { get; set; }
+            public int AuthorizesDataSharing { get; set; }
+            public string Specialty { get; set; }
+            public DateTime? AuthotizationDate { get; set; }
+            public DateTime? DateCreation { get; set; }
+            public User()
+            {
+                UserId = 0;
+                Name = "";
+                LastName = "";
+                DateOfBirth = null;
+                CPF = "";
+                PhoneNumber = "";
+                Phone = "";
+                Email = "";
+                Photo = "";
+                LegalGuardian = "";
+                LoginUser = "";
+                Password = "";
+                TypeOfUser = 0;
+                AuthorizesDataSharing = 0;
+                Specialty = "";
+                AuthotizationDate = null;
+                DateCreation = null;
+            }
+        }
+
+        // Classe para erro 
+        public class Erro
+        {
+            public int Codigo { get; set; }
+            public string Mensagem { get; set; }
+            public string Detalhes { get; set; }
+            public string Contexto { get; set; }
+
+            public Erro(int codigo, string mensagem, string detalhes, string contexto)
+            {
+                Codigo = codigo;
+                Mensagem = mensagem;
+                Detalhes = detalhes;
+                Contexto = contexto;
+            }
+        }
+        public class UserLoginRequest
+        {
+            public string LoginUser { get; set; }
+            public string Password { get; set; }
+        }
+
+    }
+}
