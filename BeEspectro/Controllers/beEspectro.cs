@@ -418,5 +418,105 @@ namespace BeEspectro.Controllers
             }
         }
 
+        [HttpPost("CreateSearch")]
+        public IActionResult CreateSearch([FromBody] Searchs search)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (search == null)
+                    return BadRequest("Pesquisa inválida.");
+
+                if (_context.Searchs.Any(u => u.Id == search.Id))
+                    return Conflict("Id já cadastrado.");
+
+                _context.Searchs.Add(search);
+                _context.SaveChanges();
+
+                return Ok(search);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetSearch/{Id}")]
+        public IActionResult GetSearch(int Id)
+        {
+            try
+            {
+                erros.Clear();
+
+                var search = _context.Searchs.FirstOrDefault(s => s.Id == Id);
+
+                if (search == null)
+                    return NotFound($"Pesquisa com o Id {search} não encontrado.");
+
+                return Ok(search);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetApprovedSearches")]
+        public IActionResult GetApprovedSearches()
+        {
+            try
+            {
+                var approvedSearches = _context.Searchs
+                    .Where(s => s.Status == "APROVADO")
+                    .ToList();
+
+                if (approvedSearches == null || !approvedSearches.Any())
+                    return NotFound("Nenhuma pesquisa aprovada encontrada.");
+
+                return Ok(approvedSearches);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpPut("UpdateSearch/{Id}")]
+        public IActionResult UpdateSearch(int Id, [FromBody] Searchs search)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (search == null)
+                    return BadRequest("Pesquisa inválida.");
+
+                var existingSearch = _context.Searchs.FirstOrDefault(s => s.Id == Id);
+                if (existingSearch == null)
+                    return NotFound("Pesquisa não encontrado.");
+
+                existingSearch.Title = search.Title;
+                existingSearch.Description = search.Description;
+                existingSearch.File = search.File;
+                existingSearch.Status = search.Status;
+
+                _context.SaveChanges();
+
+                return Ok(existingSearch);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
     }
 }

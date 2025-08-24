@@ -9,6 +9,7 @@ namespace BeEspectro.Data
         // Aqui define a tabela Users
         public DbSet<User> Users { get; set; }
         public DbSet<MyCircle> MyCircle {  get; set; }
+        public DbSet<Searchs> Searchs { get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -28,6 +29,8 @@ namespace BeEspectro.Data
                 .IsUnique();
 
             modelBuilder.Entity<MyCircle>().HasKey(m => m.Id); // chave
+
+            modelBuilder.Entity<Searchs>().HasKey(s => s.Id);
 
         }
     }

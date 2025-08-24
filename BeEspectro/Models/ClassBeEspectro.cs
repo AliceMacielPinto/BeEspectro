@@ -93,5 +93,35 @@ namespace BeEspectro.Models
             }
         }
 
+        public class Searchs
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string SubTitle { get; set; }
+            public string Description { get; set; }
+            public string Author {  get; set; }
+            public string UserCreation {  get; set; }
+            public string File {  get; set; }
+            public string Status { get; set; }
+            public string TypeOfFile { get; set; }
+            public string Link {  get; set; }
+            public string DateCreation { get; set; }
+
+            public Searchs()
+            {
+                Id = 0;
+                Title = "";
+                SubTitle = "";
+                Description = "";
+                Author = "";
+                UserCreation = "";
+                File = "";
+                Status = "";
+                TypeOfFile = "";
+                Link = "";
+                DateCreation = "";
+            }
+        }
+
     }
 }
