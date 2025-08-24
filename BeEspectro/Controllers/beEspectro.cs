@@ -68,11 +68,29 @@ namespace BeEspectro.Controllers
                 if (user == null)
                     return BadRequest("Usuário inválido.");
 
-                var existingUser = _context.Users.FirstOrDefault(u => u.Email == user.Email);
+                // Busca o usuário existente pelo email
+                var existingUser = _context.Users.FirstOrDefault(u => u.Email == Email);
                 if (existingUser == null)
                     return NotFound("Usuário não encontrado.");
 
-                _context.Entry(existingUser).CurrentValues.SetValues(user);
+                // Atualiza todos os campos manualmente, exceto UserId
+                existingUser.Name = user.Name;
+                existingUser.LastName = user.LastName;
+                existingUser.DateOfBirth = user.DateOfBirth;
+                existingUser.CPF = user.CPF;
+                existingUser.PhoneNumber = user.PhoneNumber;
+                existingUser.Phone = user.Phone;
+                existingUser.LegalGuardian = user.LegalGuardian;
+               // existingUser.LoginUser = user.LoginUser;
+               // existingUser.Password = user.Password;
+              //  existingUser.TypeOfUser = user.TypeOfUser;
+               // existingUser.AuthorizesDataSharing = user.AuthorizesDataSharing;
+               // existingUser.Specialty = user.Specialty;
+                // existingUser.AuthotizationDate = user.AuthotizationDate;
+                //existingUser.DateCreation = user.DateCreation;
+                existingUser.Email = user.Email;
+                existingUser.Photo = user.Photo;
+
                 _context.SaveChanges();
 
                 return Ok(existingUser);
@@ -84,6 +102,7 @@ namespace BeEspectro.Controllers
                 return StatusCode(500, erros);
             }
         }
+
 
         [HttpGet("GetUser/{email}")]
         public IActionResult GetUser(string email)
@@ -410,5 +429,34 @@ namespace BeEspectro.Controllers
                 }
             });
         }
+        [HttpDelete("DeleteUser/{email}")]
+        public IActionResult DeleteUser(string email)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (string.IsNullOrWhiteSpace(email))
+                    return BadRequest("Email inválido.");
+
+                // Busca o usuário pelo email
+                var user = _context.Users.FirstOrDefault(u => u.Email == email);
+                if (user == null)
+                    return NotFound("Usuário não encontrado.");
+
+                // Remove o usuário
+                _context.Users.Remove(user);
+                _context.SaveChanges();
+
+                return Ok(new { message = "Usuário deletado com sucesso." });
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
     }
 }
