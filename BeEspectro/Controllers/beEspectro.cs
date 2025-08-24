@@ -11,7 +11,7 @@ using System.IdentityModel.Tokens.Jwt;
 using static BeEspectro.Models.ClassBeEspectro;
 using Google.Apis.Auth;
 using Microsoft.Extensions.Caching.Memory;
-
+using BeEspectro.Services;
 
 namespace BeEspectro.Controllers
 {
@@ -23,11 +23,15 @@ namespace BeEspectro.Controllers
         private readonly IMemoryCache _cache;
         private List<Erro> erros = new List<Erro>();
 
+        // construtor:
+        private readonly IEmailService _email;
+
         private readonly string jwtSecret = "PiG70VZJulwX5reBI95IL8lr3rIbvlX02i0y";
-        public beEspectro(AppDbContext context, IMemoryCache cache)
+        public beEspectro(AppDbContext context, IMemoryCache cache, IEmailService email)
         {
             _context = context;
             _cache = cache;
+            _email = email;
         }
 
         [HttpPost("CreateUser")]
@@ -36,17 +40,9 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (user == null)
                     return BadRequest("Usuário inválido.");
 
-                // lógica de ID sequencial
-                // int newId = 1;
-                //if (_context.Users.Any())
-                //    newId = _context.Users.Max(u => u.UserId) + 1;
-
-                //  user.UserId = newId;
-                // Verifica se já existe email cadastrado
                 if (_context.Users.Any(u => u.Email == user.Email))
                     return Conflict("Email já cadastrado.");
 
@@ -69,7 +65,6 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (user == null)
                     return BadRequest("Usuário inválido.");
 
@@ -115,9 +110,7 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 var user = _context.Users.FirstOrDefault(u => u.Email == email);
-
                 if (user == null)
                     return NotFound($"Usuário com o email {email} não encontrado.");
 
@@ -137,20 +130,16 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (login == null || string.IsNullOrEmpty(login.LoginUser) || string.IsNullOrEmpty(login.Password))
                     return BadRequest("E-mail e senha são obrigatórios.");
 
                 var user = _context.Users.FirstOrDefault(u => u.LoginUser == login.LoginUser);
-
                 if (user == null)
                     return Unauthorized("Usuário ou senha inválidos.");
 
-                // Atenção: aqui comparando senha simples (texto plano)
                 if (user.Password != login.Password)
                     return Unauthorized("Usuário ou senha inválidos.");
 
-                // Gerar token JWT
                 var tokenHandler = new JwtSecurityTokenHandler();
                 var key = Encoding.ASCII.GetBytes(jwtSecret);
 
@@ -158,12 +147,12 @@ namespace BeEspectro.Controllers
                 {
                     Subject = new ClaimsIdentity(new Claim[]
                     {
-                    new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-                    new Claim(ClaimTypes.Email, user.Email),
-                    new Claim(ClaimTypes.Name, $"{user.Name} {user.LastName}"),
-                    new Claim("TypeOfUser", user.TypeOfUser.ToString())
+                        new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                        new Claim(ClaimTypes.Email, user.Email),
+                        new Claim(ClaimTypes.Name, $"{user.Name} {user.LastName}"),
+                        new Claim("TypeOfUser", user.TypeOfUser.ToString())
                     }),
-                    Expires = System.DateTime.UtcNow.AddHours(2), // token válido por 2h
+                    Expires = System.DateTime.UtcNow.AddHours(2),
                     SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
                 };
 
@@ -197,10 +186,8 @@ namespace BeEspectro.Controllers
         {
             try
             {
-                // Valida o token JWT recebido do Google
                 var payload = await GoogleJsonWebSignature.ValidateAsync(request.Token);
 
-                // Aqui você pode verificar se o usuário já existe no banco
                 var user = _context.Users.FirstOrDefault(u => u.Email == payload.Email);
                 if (user == null)
                 {
@@ -208,7 +195,6 @@ namespace BeEspectro.Controllers
                     {
                         Name = payload.Name,
                         Email = payload.Email,
-                        // pode gerar uma senha aleatória ou deixar null
                     };
                     _context.Users.Add(user);
                     await _context.SaveChangesAsync();
@@ -228,7 +214,7 @@ namespace BeEspectro.Controllers
         }
 
         [HttpPost("ForgotPassword")]
-        public IActionResult ForgotPassword([FromBody] ForgotPasswordRequest request)
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
         {
             if (string.IsNullOrEmpty(request.Email))
                 return BadRequest("E-mail é obrigatório.");
@@ -237,14 +223,11 @@ namespace BeEspectro.Controllers
             if (user == null)
                 return NotFound("Usuário não encontrado.");
 
-            // Gerar código
             var code = new Random().Next(100000, 999999).ToString();
-
-            // Salvar em cache por 10 minutos
             _cache.Set($"reset_{request.Email}", code, TimeSpan.FromMinutes(10));
 
-            // Enviar por e-mail
-            SendEmail(user.Email, "Código de recuperação", $"Seu código é: {code}");
+            // Usando o EmailService existente
+            await _email.SendAsync(user.Email, "Código de recuperação", $"Seu código é: {code}");
 
             return Ok(new { success = true, message = "Código de recuperação enviado por e-mail." });
         }
@@ -262,31 +245,14 @@ namespace BeEspectro.Controllers
             if (user == null)
                 return NotFound("Usuário não encontrado.");
 
-            // Atualiza a senha
-            user.Password = request.NewPassword; // ⚠️ ideal aplicar hash depois
+            user.Password = request.NewPassword;
             _context.SaveChanges();
 
-            // Remove o código do cache após uso
             _cache.Remove($"reset_{request.Email}");
 
             return Ok(new { success = true, message = "Senha redefinida com sucesso." });
         }
-        private void SendEmail(string toEmail, string subject, string body)
-        {
-            using (var client = new System.Net.Mail.SmtpClient("smtp.gmail.com", 587))
-            {
-                client.EnableSsl = true;
-                client.Credentials = new System.Net.NetworkCredential("appespectro@gmail.com", "womt hdaz gezj bypx");
 
-                var mailMessage = new System.Net.Mail.MailMessage();
-                mailMessage.From = new System.Net.Mail.MailAddress("appespectro@gmail.com", "Espectro App");
-                mailMessage.To.Add(toEmail);
-                mailMessage.Subject = subject;
-                mailMessage.Body = body;
-
-                client.Send(mailMessage);
-            }
-        }
         public class ForgotPasswordRequest
         {
             public string Email { get; set; }
@@ -305,20 +271,16 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (myCircle == null)
                     return BadRequest("Dados do usuário inválidos.");
 
-                // Define o dono do círculo
                 myCircle.UserEmail = UserEmail;
                 myCircle.DateCreation = DateTime.Now;
 
-                // Verifica se já existe esse email no círculo do mesmo usuário
                 bool exists = _context.MyCircle.Any(m => m.UserEmail == UserEmail && m.Email == myCircle.Email);
                 if (exists)
                     return Conflict("Usuário já está no seu círculo.");
 
-                // Adiciona e salva
                 _context.MyCircle.Add(myCircle);
                 _context.SaveChanges();
 
@@ -338,11 +300,9 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (string.IsNullOrEmpty(UserEmail))
                     return BadRequest("Usuário inválido.");
 
-                // Busca todos os usuários do círculo do UserEmail
                 var circleUsers = _context.MyCircle
                     .Where(m => m.UserEmail == UserEmail)
                     .ToList();
@@ -366,11 +326,9 @@ namespace BeEspectro.Controllers
             try
             {
                 erros.Clear();
-
                 if (string.IsNullOrWhiteSpace(searchTerm))
                     return BadRequest("O termo de pesquisa não pode estar vazio.");
 
-                // Busca usuários cujo Nome ou Email contenham o termo
                 var term = searchTerm.ToLower();
                 var users = _context.Users
                     .Where(u => u.Name.ToLower().Contains(term) || u.Email.ToLower().Contains(term))
@@ -389,6 +347,88 @@ namespace BeEspectro.Controllers
             }
         }
 
+        [HttpPost("Login2FA")]
+        public async Task<IActionResult> Login2FA([FromBody] Login2FARequest req)
+        {
+            var user = _context.Users.FirstOrDefault(u => u.Email == req.Email);
+            if (user == null)
+                return Unauthorized(new { success = false, message = "Credenciais inválidas." });
+
+            var code = new Random().Next(0, 999999).ToString("D6");
+            _cache.Set($"2fa:{req.Email}", code, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+            });
+
+            var html = $"<p>Seu código de verificação é:</p><h2>{code}</h2>";
+            await _email.SendAsync(req.Email, "Código de verificação (2FA)", html);
+
+            return Ok(new { success = true, requires2FA = true });
+        }
+
+        [HttpPost("SendTwoFactorCode")]
+        public async Task<IActionResult> SendTwoFactorCode([FromBody] SendTwoFactorCodeRequest req)
+        {
+            var code = new Random().Next(0, 999999).ToString("D6");
+            _cache.Set($"2fa:{req.Email}", code, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+            });
+
+            var html = $"<p>Seu código de verificação é:</p><h2>{code}</h2>";
+            await _email.SendAsync(req.Email, "Código de verificação (2FA)", html);
+
+            return Ok(new { success = true });
+        }
+
+        [HttpPost("VerifyTwoFactorCode")]
+        public IActionResult VerifyTwoFactorCode([FromBody] VerifyTwoFactorCodeRequest req)
+        {
+            if (!_cache.TryGetValue<string>($"2fa:{req.Email}", out var code))
+                return Unauthorized(new { success = false, message = "Código expirado." });
+
+            if (code != req.Code)
+                return Unauthorized(new { success = false, message = "Código inválido." });
+
+            _cache.Remove($"2fa:{req.Email}");
+
+            var user = _context.Users.FirstOrDefault(u => u.Email == req.Email);
+            if (user == null)
+                return Unauthorized(new { success = false, message = "Usuário não encontrado." });
+
+            var tokenHandler = new JwtSecurityTokenHandler();
+            var key = Encoding.ASCII.GetBytes(jwtSecret);
+
+            var tokenDescriptor = new SecurityTokenDescriptor
+            {
+                Subject = new ClaimsIdentity(new Claim[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                    new Claim(ClaimTypes.Email, user.Email),
+                    new Claim(ClaimTypes.Name, $"{user.Name} {user.LastName}"),
+                    new Claim("TypeOfUser", user.TypeOfUser.ToString())
+                }),
+                Expires = DateTime.UtcNow.AddHours(2),
+                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
+            };
+
+            var token = tokenHandler.CreateToken(tokenDescriptor);
+            var tokenString = tokenHandler.WriteToken(token);
+
+            return Ok(new
+            {
+                success = true,
+                token = tokenString,
+                user = new
+                {
+                    user.UserId,
+                    user.Name,
+                    user.LastName,
+                    user.Email,
+                    user.TypeOfUser
+                }
+            });
+        }
         [HttpDelete("DeleteUser/{email}")]
         public IActionResult DeleteUser(string email)
         {

@@ -1,14 +1,21 @@
 ﻿using BeEspectro.Data;
 using Microsoft.EntityFrameworkCore;
 using System.IO;
+using BeEspectro.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Configurar SQLite
 var pathDb = Path.Combine(AppContext.BaseDirectory, "Database", "espectro.db");
-
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite($"Data Source={pathDb}"));
+
+// Configurar SMTP
+builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailService, EmailService>(); // mudar para Scoped
+
+// Configurar cache (usado para armazenar códigos 2FA)
+builder.Services.AddMemoryCache();
 
 // Habilitar CORS
 builder.Services.AddCors(options =>
@@ -24,11 +31,10 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 
-// Aplica todas as migrations pendentes automaticamente ao iniciar
+// Aplica todas as migrations pendentes automaticamente
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -43,7 +49,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAll");
-
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
