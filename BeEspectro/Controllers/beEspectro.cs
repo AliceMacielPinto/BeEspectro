@@ -63,8 +63,8 @@ namespace BeEspectro.Controllers
             }
         }
 
-        [HttpPut("UpdateUser")]
-        public IActionResult UpdateUser([FromBody] User user)
+        [HttpPut("UpdateUser/{Email}")]
+        public IActionResult UpdateUser(string Email, [FromBody] User user)
         {
             try
             {
@@ -73,13 +73,28 @@ namespace BeEspectro.Controllers
                 if (user == null)
                     return BadRequest("Usuário inválido.");
 
-                // Busca o usuário pelo ID para garantir que é o mesmo registro
-                var existingUser = _context.Users.FirstOrDefault(u => u.UserId == user.UserId);
+                // Busca o usuário existente pelo email
+                var existingUser = _context.Users.FirstOrDefault(u => u.Email == Email);
                 if (existingUser == null)
                     return NotFound("Usuário não encontrado.");
 
-                // Atualiza todos os campos de uma vez
-                _context.Entry(existingUser).CurrentValues.SetValues(user);
+                // Atualiza todos os campos manualmente, exceto UserId
+                existingUser.Name = user.Name;
+                existingUser.LastName = user.LastName;
+                existingUser.DateOfBirth = user.DateOfBirth;
+                existingUser.CPF = user.CPF;
+                existingUser.PhoneNumber = user.PhoneNumber;
+                existingUser.Phone = user.Phone;
+                existingUser.LegalGuardian = user.LegalGuardian;
+               // existingUser.LoginUser = user.LoginUser;
+               // existingUser.Password = user.Password;
+              //  existingUser.TypeOfUser = user.TypeOfUser;
+               // existingUser.AuthorizesDataSharing = user.AuthorizesDataSharing;
+               // existingUser.Specialty = user.Specialty;
+                // existingUser.AuthotizationDate = user.AuthotizationDate;
+                //existingUser.DateCreation = user.DateCreation;
+                existingUser.Email = user.Email;
+                existingUser.Photo = user.Photo;
 
                 _context.SaveChanges();
 
@@ -92,6 +107,7 @@ namespace BeEspectro.Controllers
                 return StatusCode(500, erros);
             }
         }
+
 
         [HttpGet("GetUser/{email}")]
         public IActionResult GetUser(string email)
@@ -368,6 +384,35 @@ namespace BeEspectro.Controllers
             catch (Exception ex)
             {
                 var mensagemCompleta = ex.InnerException?.Message ?? ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpDelete("DeleteUser/{email}")]
+        public IActionResult DeleteUser(string email)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (string.IsNullOrWhiteSpace(email))
+                    return BadRequest("Email inválido.");
+
+                // Busca o usuário pelo email
+                var user = _context.Users.FirstOrDefault(u => u.Email == email);
+                if (user == null)
+                    return NotFound("Usuário não encontrado.");
+
+                // Remove o usuário
+                _context.Users.Remove(user);
+                _context.SaveChanges();
+
+                return Ok(new { message = "Usuário deletado com sucesso." });
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
                 erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
                 return StatusCode(500, erros);
             }
