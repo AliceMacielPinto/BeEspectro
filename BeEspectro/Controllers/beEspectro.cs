@@ -63,17 +63,47 @@ namespace BeEspectro.Controllers
             }
         }
 
-        [HttpGet("GetUser/{id}")]
-        public IActionResult GetUser(int id)
+        [HttpPut("UpdateUser")]
+        public IActionResult UpdateUser([FromBody] User user)
         {
             try
             {
                 erros.Clear();
 
-                var user = _context.Users.FirstOrDefault(u => u.UserId == id);
+                if (user == null)
+                    return BadRequest("Usuário inválido.");
+
+                // Busca o usuário pelo ID para garantir que é o mesmo registro
+                var existingUser = _context.Users.FirstOrDefault(u => u.UserId == user.UserId);
+                if (existingUser == null)
+                    return NotFound("Usuário não encontrado.");
+
+                // Atualiza todos os campos de uma vez
+                _context.Entry(existingUser).CurrentValues.SetValues(user);
+
+                _context.SaveChanges();
+
+                return Ok(existingUser);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetUser/{email}")]
+        public IActionResult GetUser(string email)
+        {
+            try
+            {
+                erros.Clear();
+
+                var user = _context.Users.FirstOrDefault(u => u.Email == email);
 
                 if (user == null)
-                    return NotFound($"Usuário com ID {id} não encontrado.");
+                    return NotFound($"Usuário com o email {email} não encontrado.");
 
                 return Ok(user);
             }
@@ -252,5 +282,96 @@ namespace BeEspectro.Controllers
             public string Code { get; set; }
             public string NewPassword { get; set; }
         }
+
+        [HttpPost("CreateMyCircle/{UserEmail}")]
+        public IActionResult CreateMyCircle(string UserEmail, [FromBody] MyCircle myCircle)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (myCircle == null)
+                    return BadRequest("Dados do usuário inválidos.");
+
+                // Define o dono do círculo
+                myCircle.UserEmail = UserEmail;
+                myCircle.DateCreation = DateTime.Now;
+
+                // Verifica se já existe esse email no círculo do mesmo usuário
+                bool exists = _context.MyCircle.Any(m => m.UserEmail == UserEmail && m.Email == myCircle.Email);
+                if (exists)
+                    return Conflict("Usuário já está no seu círculo.");
+
+                // Adiciona e salva
+                _context.MyCircle.Add(myCircle);
+                _context.SaveChanges();
+
+                return Ok(myCircle);
+            }
+            catch (Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException?.Message ?? ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetMyCircle/{UserEmail}")]
+        public IActionResult GetMyCircle(string UserEmail)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (string.IsNullOrEmpty(UserEmail))
+                    return BadRequest("Usuário inválido.");
+
+                // Busca todos os usuários do círculo do UserEmail
+                var circleUsers = _context.MyCircle
+                    .Where(m => m.UserEmail == UserEmail)
+                    .ToList();
+
+                if (circleUsers.Count == 0)
+                    return NotFound("Nenhum usuário encontrado no seu círculo.");
+
+                return Ok(circleUsers);
+            }
+            catch (Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException?.Message ?? ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("SearchUsers")]
+        public IActionResult SearchUsers([FromQuery] string searchTerm)
+        {
+            try
+            {
+                erros.Clear();
+
+                if (string.IsNullOrWhiteSpace(searchTerm))
+                    return BadRequest("O termo de pesquisa não pode estar vazio.");
+
+                // Busca usuários cujo Nome ou Email contenham o termo
+                var term = searchTerm.ToLower();
+                var users = _context.Users
+                    .Where(u => u.Name.ToLower().Contains(term) || u.Email.ToLower().Contains(term))
+                    .ToList();
+
+                if (users.Count == 0)
+                    return NotFound("Nenhum usuário encontrado com esse termo.");
+
+                return Ok(users);
+            }
+            catch (Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException?.Message ?? ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
     }
 }

@@ -72,5 +72,26 @@ namespace BeEspectro.Models
             public string Password { get; set; }
         }
 
+        public class MyCircle
+        {
+            public int Id { get; set; }
+            public string UserEmail { get; set; } // usuario dono do circulo
+            public string Email { get; set; }
+            public string Name { get; set; }
+            public string NickName { get; set; }
+            public string Photo { get; set; }
+            public DateTime? DateCreation { get; set; }
+            public MyCircle()
+            {
+                Id = 0;
+                UserEmail = "";
+                Name = "";               
+                Email = "";
+                Photo = "";
+                NickName = "";
+                DateCreation = null;
+            }
+        }
+
     }
 }

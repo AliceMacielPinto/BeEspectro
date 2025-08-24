@@ -8,7 +8,7 @@ namespace BeEspectro.Data
     {
         // Aqui define a tabela Users
         public DbSet<User> Users { get; set; }
-
+        public DbSet<MyCircle> MyCircle {  get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -22,11 +22,13 @@ namespace BeEspectro.Data
             // configurações adicionais da tabela Users
             modelBuilder.Entity<User>().HasKey(u => u.UserId); // chave
 
-
             // tornar CPF único
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.CPF)
                 .IsUnique();
+
+            modelBuilder.Entity<MyCircle>().HasKey(m => m.Id); // chave
+
         }
     }
 }
