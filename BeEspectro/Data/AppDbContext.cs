@@ -10,6 +10,11 @@ namespace BeEspectro.Data
         public DbSet<User> Users { get; set; }
         public DbSet<MyCircle> MyCircle {  get; set; }
         public DbSet<Searchs> Searchs { get; set; }
+        public DbSet<Events> Events { get; set; }
+        public DbSet<Informative> Informatives { get; set; }
+        public DbSet<Noticia> Noticias { get; set; }
+        public DbSet<Treatment> Treatment { get; set; }
+
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -31,6 +36,14 @@ namespace BeEspectro.Data
             modelBuilder.Entity<MyCircle>().HasKey(m => m.Id); // chave
 
             modelBuilder.Entity<Searchs>().HasKey(s => s.Id);
+
+            modelBuilder.Entity<Events>().HasKey(e => e.Id);
+
+            modelBuilder.Entity<Informative>().HasKey(i => i.Id);
+
+            modelBuilder.Entity<Noticia>().HasKey(i => i.Id);
+
+            modelBuilder.Entity<Treatment>().HasKey(i => i.Id);
 
         }
     }

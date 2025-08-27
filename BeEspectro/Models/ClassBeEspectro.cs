@@ -105,6 +105,7 @@ namespace BeEspectro.Models
             public string Status { get; set; }
             public string TypeOfFile { get; set; }
             public string Link {  get; set; }
+            public string? EvaluationComment { get; set; }
             public string DateCreation { get; set; }
 
             public Searchs()
@@ -119,9 +120,138 @@ namespace BeEspectro.Models
                 Status = "";
                 TypeOfFile = "";
                 Link = "";
+                EvaluationComment = "";
+                DateCreation = "";
+            }
+        }
+        public class StatusChangeNotificationRequest
+        {
+            public string Email { get; set; }       // Email do UserCreation
+            public string SearchTitle { get; set; } // Título da pesquisa
+            public string NewStatus { get; set; }   // Novo status
+        }
+        public class Events
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string Organizer { get; set; }
+            public string StartDate { get; set; }
+            public string EndDate { get; set; }
+            public string Localization { get; set; }
+            public string ExtraInfos { get; set; }
+            public string TypeOfFile { get; set; }
+            public string File { get; set; }
+            public string UserCreation { get; set; }
+            public string DateCreation { get; set; }
+
+            public Events()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                Organizer = "";
+                StartDate = "";
+                EndDate = "";
+                Localization = "";
+                ExtraInfos = "";
+                TypeOfFile = "";
+                File = "";
+                UserCreation = "";
                 DateCreation = "";
             }
         }
 
+        public class Informative
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string SubTitle { get; set; }
+            public string Description { get; set; }
+            public string Author { get; set; }
+            public string UserCreation { get; set; }
+            public string File { get; set; }
+            public string Status { get; set; }
+            public string TypeOfFile { get; set; }
+            public string Link { get; set; }
+            public string? EvaluationComment { get; set; }
+            public string DateCreation { get; set; }
+
+            public Informative()
+            {
+                Id = 0;
+                Title = "";
+                SubTitle = "";
+                Description = "";
+                Author = "";
+                UserCreation = "";
+                File = "";
+                Status = "";
+                TypeOfFile = "";
+                Link = "";
+                EvaluationComment = "";
+                DateCreation = "";
+            }
+        }
+        
+        public class Noticia
+        {
+            public int Id { get; set; }
+            public string Titulo { get; set; }
+            public string Descricao { get; set; }
+            public string Autor { get; set; }
+            public DateTime Data { get; set; }
+            public string? Link { get; set; }
+            public string? ImagemUrl { get; set; }
+            // Status da moderação (Pendente, Aprovada, Rejeitada)
+            public string Status { get; set; } = "Pendente";
+            // Campos de auditoria
+            public string? Moderador { get; set; }
+            public DateTime? DataModeracao { get; set; }
+            public string? MotivoRejeicao { get; set; }
+            public Noticia()
+            {
+                Id = 0;
+                Titulo = "";
+                Descricao = "";
+                Autor = "";
+                Data = DateTime.Now;
+                Link = "";
+                ImagemUrl = "";
+                Status = "";
+                Moderador = "";
+                DataModeracao = null;
+                MotivoRejeicao = "";
+            }
+        }
+
+        public class Treatment
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string StartDate { get; set; }
+            public string EndDate { get; set; }
+            public string File { get; set; }
+            public string TypeOfFile { get; set; }
+            public string ExtraInfos { get; set; }
+            public string Image { get; set; }
+            public string DateCreation {  get; set; }
+            public string UserCreation {  get; set; }
+            public Treatment()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                StartDate = "";
+                EndDate = "";
+                File = "";
+                TypeOfFile = "";
+                ExtraInfos = "";
+                Image = "";
+                DateCreation = "";
+                UserCreation = "";
+            }
+        }
     }
 }
