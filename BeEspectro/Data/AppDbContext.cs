@@ -14,6 +14,7 @@ namespace BeEspectro.Data
         public DbSet<Informative> Informatives { get; set; }
         public DbSet<Noticia> Noticias { get; set; }
         public DbSet<Treatment> Treatment { get; set; }
+        public DbSet<EventCalendar> EventCalendar { get; set; }
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
@@ -45,6 +46,7 @@ namespace BeEspectro.Data
 
             modelBuilder.Entity<Treatment>().HasKey(i => i.Id);
 
+            modelBuilder.Entity<EventCalendar>().HasKey(c => c.Id);
         }
     }
 }

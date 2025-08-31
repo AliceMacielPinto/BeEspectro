@@ -253,5 +253,34 @@ namespace BeEspectro.Models
                 UserCreation = "";
             }
         }
+
+        public class EventCalendar
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Localization { get; set; }
+            public string StartDate { get; set; }
+            public string EndDate { get; set; }
+            public string Observation { get; set; }
+            public string AlertMinutes { get; set; }
+            public string? Color { get; set; }
+            public string? Participant { get; set; }
+            public string DateCreation { get; set; }
+            public string UserCreation { get; set; }
+            public EventCalendar()
+            {
+                Id = 0;
+                Title = "";
+                Localization = "";
+                StartDate = "";
+                EndDate = "";
+                Observation = "";
+                AlertMinutes = "";
+                Color = "";
+                Participant = "";
+                DateCreation = "";
+                UserCreation = "";
+            }
+        }
     }
 }
