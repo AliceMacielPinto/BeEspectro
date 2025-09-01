@@ -59,13 +59,13 @@ namespace BeEspectro.Controllers
         }
 
         // ----------------- READ ALL -----------------
-        [HttpGet("GetEvents")]
-        public IActionResult GetEvents()
+        [HttpGet("GetEventsByUser/{Email}")]
+        public IActionResult GetEventsByUser(string Email)
         {
             try
             {
                 erros.Clear();
-                var eventos = _context.EventCalendar.ToList();
+                var eventos = _context.EventCalendar.Where(e => e.UserCreation == Email).ToList();
                 return Ok(eventos);
             }
             catch (Exception ex)

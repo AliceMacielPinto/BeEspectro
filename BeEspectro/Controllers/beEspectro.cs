@@ -1443,5 +1443,110 @@ namespace BeEspectro.Controllers
                 return StatusCode(500, erros);
             }
         }
+
+        // ROTINAS 
+        // Criar rotina 
+        [HttpPost("CreateRoutine")]
+        public async Task<IActionResult> CreateRoutine([FromBody] Routine routine)
+        {
+            if (routine == null) return BadRequest("Rotina inválida."); 
+
+
+            _context.Routines.Add(routine);
+            await _context.SaveChangesAsync();
+            return Ok(routine);
+        }
+
+        // Atualizar rotina 
+        [HttpPut("UpdateRoutine/{id}")]
+        public async Task<IActionResult> UpdateRoutine(int id, [FromBody] Routine routine)
+        {
+            var existing = await _context.Routines.FindAsync(id);
+            if (existing == null) return NotFound();
+
+            existing.Title = routine.Title;
+            existing.Description = routine.Description;
+            existing.StartDate = routine.StartDate;
+            existing.EndDate = routine.EndDate;
+            existing.Category = routine.Category;
+            existing.Location = routine.Location;
+            existing.Activities = routine.Activities;
+
+            await _context.SaveChangesAsync();
+            return Ok(existing);
+        }
+
+        [HttpGet("GetRoutine/{Id}")]
+        public IActionResult GetRoutine(int Id)
+        {
+            try
+            {
+                erros.Clear();
+
+                var routine = _context.Routines.FirstOrDefault(r => r.Id == Id);
+                if (routine == null)
+                    return NotFound($"Rotina com Id {Id} não encontrada.");
+       
+                return Ok(routine);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetAllRoutines")]
+        public IActionResult GetAllRoutines()
+        {
+            try
+            {
+                var routines = _context.Routines.ToList();
+
+                if (routines == null || !routines.Any())
+                    return NotFound("Nenhuma rotina encontrada.");
+
+                return Ok(routines);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        [HttpGet("GetAllRoutinesByUser/{Email}")]
+        public IActionResult GetAllRoutinesByUser(string Email)
+        {
+            try
+            {
+                var routines = _context.Routines.Where(r => r.UserEmail == Email).ToList();
+
+                if (routines == null || !routines.Any())
+                    return NotFound("Nenhuma rotina encontrada para este usuário."); 
+
+                return Ok(routines);
+            }
+            catch (System.Exception ex)
+            {
+                var mensagemCompleta = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
+                return StatusCode(500, erros);
+            }
+        }
+
+        // Excluir rotina 
+        [HttpDelete("DeleteRoutine/{id}")]
+        public async Task<IActionResult> DeleteRoutine(int id)
+        {
+            var routine = await _context.Routines.FindAsync(id);
+            if (routine == null) return NotFound();
+
+            _context.Routines.Remove(routine);
+            await _context.SaveChangesAsync();
+            return Ok();
+        }
     }
 }

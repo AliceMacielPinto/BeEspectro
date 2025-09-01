@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Security.Policy;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using System.Globalization;
 
 namespace BeEspectro.Models
 {
@@ -282,5 +283,68 @@ namespace BeEspectro.Models
                 UserCreation = "";
             }
         }
+        public class RoutineActivity
+        {
+            public string Name { get; set; }
+            public int Duration { get; set; }
+
+            public RoutineActivity()
+            {
+                Name = "";
+                Duration = 0;
+            }
+        }
+        public class Routine
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string UserEmail { get; set; }
+            public string StartDate { get; set; }
+            public string EndDate { get; set; }
+            public string Category { get; set; }
+            public string Location { get; set; }
+            public string DateCreation { get; set; }
+            public List<RoutineActivity> Activities { get; set; }
+
+            public Routine()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                UserEmail = "";
+                StartDate = "";
+                EndDate = "";
+                Category = "";
+                Location = "";
+                DateCreation = DateTime.Now.ToString("dd/MM/yyyy");
+                Activities = new List<RoutineActivity>();
+            }
+        }
+
+        public class Reminders
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string Date { get; set; }
+            public string Time { get; set; }
+            public int Active {  get; set; }
+            public string DateCreation { get; set; }
+            public string UserCreation { get; set; }
+
+            public Reminders()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                Date = "";
+                Time = "";
+                Active = 0;
+                UserCreation = "";
+                DateCreation = DateTime.Now.ToString("dd/MM/yyyy");
+            }
+        }
+
     }
 }

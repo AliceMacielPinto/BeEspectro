@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using BeEspectro.Models;
 using static BeEspectro.Models.ClassBeEspectro;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Text.Json;
 
 namespace BeEspectro.Data
 {
@@ -15,7 +17,8 @@ namespace BeEspectro.Data
         public DbSet<Noticia> Noticias { get; set; }
         public DbSet<Treatment> Treatment { get; set; }
         public DbSet<EventCalendar> EventCalendar { get; set; }
-
+        public DbSet<Routine> Routines { get; set; }
+        public DbSet<Reminders> Reminders { get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -47,6 +50,29 @@ namespace BeEspectro.Data
             modelBuilder.Entity<Treatment>().HasKey(i => i.Id);
 
             modelBuilder.Entity<EventCalendar>().HasKey(c => c.Id);
+
+            modelBuilder.Entity<Routine>().HasKey(r => r.Id);
+
+            modelBuilder.Entity<Reminders>().HasKey(r => r.Id);
+
+             // � �  Configurar Activities como JSON + ValueComparer
+            var comparer = new ValueComparer<List<RoutineActivity>>(
+                (c1, c2) => JsonSerializer.Serialize(c1, (JsonSerializerOptions)null) == JsonSerializer.Serialize(c2, (JsonSerializerOptions)null),
+                c => JsonSerializer.Serialize(c, (JsonSerializerOptions)null).GetHashCode(),
+                c => JsonSerializer.Deserialize<List<RoutineActivity>>(JsonSerializer.Serialize(c, (JsonSerializerOptions)null),
+               (JsonSerializerOptions)null)
+            );
+
+            modelBuilder.Entity<Routine>()
+                .Property(r => r.Activities)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v,
+                    (JsonSerializerOptions)null),
+                    v =>
+                    JsonSerializer.Deserialize<List<RoutineActivity>>(v,
+                    (JsonSerializerOptions)null),
+                    comparer
+                    );
         }
     }
 }
