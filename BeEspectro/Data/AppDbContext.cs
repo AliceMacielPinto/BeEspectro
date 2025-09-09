@@ -19,6 +19,10 @@ namespace BeEspectro.Data
         public DbSet<EventCalendar> EventCalendar { get; set; }
         public DbSet<Routine> Routines { get; set; }
         public DbSet<Reminders> Reminders { get; set; }
+        public DbSet<Doctors> Doctors {  get; set; }
+        public DbSet<Consultas> Consultas { get; set; }
+        public DbSet<ProfessionalReview> ProfessionalReviews { get; set; }
+
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -55,6 +59,11 @@ namespace BeEspectro.Data
 
             modelBuilder.Entity<Reminders>().HasKey(r => r.Id);
 
+            modelBuilder.Entity<Doctors>().HasKey(d => d.Id);
+
+            modelBuilder.Entity<Consultas>().HasKey(c => c.Id);
+
+
              // � �  Configurar Activities como JSON + ValueComparer
             var comparer = new ValueComparer<List<RoutineActivity>>(
                 (c1, c2) => JsonSerializer.Serialize(c1, (JsonSerializerOptions)null) == JsonSerializer.Serialize(c2, (JsonSerializerOptions)null),
@@ -73,6 +82,18 @@ namespace BeEspectro.Data
                     (JsonSerializerOptions)null),
                     comparer
                     );
+
+            modelBuilder.Entity<ProfessionalReview>().HasKey(r => r.ReviewId);
+
+            modelBuilder.Entity<ProfessionalReview>()
+                .HasOne(r => r.Professional)
+                .WithMany(p => p.Reviews)
+                .HasForeignKey(r => r.ProfessionalId);
+
+            modelBuilder.Entity<ProfessionalReview>()
+                .HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId);
         }
     }
 }

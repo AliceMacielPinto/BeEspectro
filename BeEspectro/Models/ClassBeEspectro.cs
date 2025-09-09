@@ -5,6 +5,8 @@ using System.Security.Policy;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Globalization;
+using static BeEspectro.Models.ClassBeEspectro;
+using System.Text.Json.Serialization;
 
 namespace BeEspectro.Models
 {
@@ -343,6 +345,96 @@ namespace BeEspectro.Models
                 Active = 0;
                 UserCreation = "";
                 DateCreation = DateTime.Now.ToString("dd/MM/yyyy");
+            }
+        }
+
+        public class Doctors
+        {
+            public int Id { get; set; }
+            public string Name { get; set; }
+            public string Email { get; set; }
+            public string CRM { get; set; }
+            public string Specialty { get; set; }
+            public string City { get; set; }
+            public string Address { get; set; }
+            public int YearsExperience { get; set; }
+            public string Phone { get; set; }
+            public string PhotoUrl { get; set; }
+            public string Education { get; set; }
+            public string Approach {  get; set; }
+            public string DateCreation { get; set; }
+
+            // Status do médico (pendente, aprovado, rejeitado)
+            public string Status { get; set; }
+
+            // Relacionamento: um médico tem várias consultas
+            public List<Consultas> Consultas { get; set; } = new List<Consultas>();
+            public ICollection<ProfessionalReview> Reviews { get; set; }
+
+            public Doctors()
+            {
+                Id = 0;
+                Name = "";
+                Email = "";
+                CRM = "";
+                Specialty = "";
+                City = "";
+                Address = "";
+                YearsExperience = 0;
+                Phone = "";
+                PhotoUrl = "";
+                Education = "";
+                Approach = "";
+                DateCreation = "";
+                Status = "";
+                Consultas = new List<Consultas>();
+                Reviews = new List<ProfessionalReview>();
+            }
+        }
+
+        public class ProfessionalReview
+        {
+            public int ReviewId { get; set; }
+
+            public int ProfessionalId { get; set; }
+
+            [JsonIgnore] // evita loop na hora de serializar 
+            public Doctors? Professional { get; set; }
+
+            public int UserId { get; set; }
+
+            public User? User { get; set; }
+
+            public int Rating { get; set; }
+
+            public string? Comment { get; set; }
+
+            public DateTime DateCreated { get; set; } = DateTime.Now;
+        }
+
+        public class Consultas
+        {
+            public int Id { get; set; }
+            public int MedicoId { get; set; }
+            public int UserId { get; set; }
+            public string PacienteNome { get; set; }
+            public string DataHora { get; set; }
+            public string Local { get; set; }
+            public string Observacao { get; set; }
+
+            // Status da consulta
+            public string Status { get; set; } // Aguardando Aprovação, Agendada, Concluída, Cancelada
+
+            public Consultas()
+            {
+                Id = 0;
+                MedicoId = 0;
+                UserId = 0;
+                PacienteNome = "";
+                DataHora = "";
+                Local = "";
+                Observacao = "";
+                Status = "Aguardando Aprovação";
             }
         }
 
