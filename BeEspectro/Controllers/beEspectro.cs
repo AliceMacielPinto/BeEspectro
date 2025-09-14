@@ -12,6 +12,8 @@ using static BeEspectro.Models.ClassBeEspectro;
 using Google.Apis.Auth;
 using Microsoft.Extensions.Caching.Memory;
 using BeEspectro.Services;
+using System.Text.RegularExpressions;
+
 
 namespace BeEspectro.Controllers
 {
@@ -46,6 +48,10 @@ namespace BeEspectro.Controllers
                 if (_context.Users.Any(u => u.Email == user.Email))
                     return Conflict("Email já cadastrado.");
 
+                // Verificação da senha
+                if (string.IsNullOrWhiteSpace(user.Password) || !ValidarSenha(user.Password))
+                    return BadRequest("A senha deve conter no mínimo 8 caracteres, incluindo letra maiúscula, letra minúscula, número e caractere especial.");
+
                 _context.Users.Add(user);
                 _context.SaveChanges();
 
@@ -57,6 +63,12 @@ namespace BeEspectro.Controllers
                 erros.Add(new Erro(500, mensagemCompleta, ex.ToString(), ""));
                 return StatusCode(500, erros);
             }
+        }
+        private bool ValidarSenha(string senha)
+        {
+            // Pelo menos 8 caracteres, 1 maiúscula, 1 minúscula, 1 número, 1 caractere especial
+            var regex = new Regex(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$");
+            return regex.IsMatch(senha);
         }
 
         [HttpPut("UpdateUser/{Email}")]
@@ -162,6 +174,7 @@ namespace BeEspectro.Controllers
                 return Ok(new
                 {
                     success = true,
+                    requires2FA = true,
                     token = tokenString,
                     user = new
                     {
