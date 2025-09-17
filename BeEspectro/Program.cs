@@ -2,22 +2,29 @@
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 using BeEspectro.Services;
+using Microsoft.OpenApi.Models;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configurar SQLite
-var pathDb = Path.Combine(AppContext.BaseDirectory, "Database", "espectro.db");
+// ----------------- SQLITE -----------------
+var dbPath = Path.Combine(AppContext.BaseDirectory, "Database", "espectro.db");
+Directory.CreateDirectory(Path.GetDirectoryName(dbPath));
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite($"Data Source={pathDb}"));
+    options.UseSqlite($"Data Source={dbPath}"));
 
-// Configurar SMTP
+// ----------------- SMTP -----------------
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
-builder.Services.AddScoped<IEmailService, EmailService>(); // mudar para Scoped
+builder.Services.AddScoped<IEmailService, EmailService>();
 
-// Configurar cache (usado para armazenar códigos 2FA)
+// ----------------- CACHE -----------------
 builder.Services.AddMemoryCache();
 
-// Habilitar CORS
+// ----------------- CORS -----------------
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
@@ -28,20 +35,59 @@ builder.Services.AddCors(options =>
     });
 });
 
+// ----------------- AUTENTICAÇÃO JWT -----------------
+var jwtSecret = "PiG70VZJulwX5reBI95IL8lr3rIbvlX02i0y";
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+        };
+    });
+
+// ----------------- CONTROLLERS E SWAGGER -----------------
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "BeEspectro API", Version = "v1" });
+
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        In = ParameterLocation.Header,
+        Description = "Insira o token JWT assim: Bearer {seu_token}",
+        Name = "Authorization",
+        Type = SecuritySchemeType.ApiKey,
+        Scheme = "Bearer"
+    });
+
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            new string[] {}
+        }
+    });
+});
 
 var app = builder.Build();
 
-// Aplica todas as migrations pendentes automaticamente
+// ----------------- MIGRATIONS -----------------
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     dbContext.Database.Migrate();
 }
 
-// Middleware
+// ----------------- MIDDLEWARE -----------------
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -50,7 +96,20 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
+
+// ----------------- UPLOADS -----------------
+var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
+Directory.CreateDirectory(uploadsPath);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsPath),
+    RequestPath = "/uploads"
+});
+
+// ----------------- MAP CONTROLLERS -----------------
 app.MapControllers();
 
 app.Run();

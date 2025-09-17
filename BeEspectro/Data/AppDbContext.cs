@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using BeEspectro.Models;
+using BeEspectro.Models.HealthHistory;
 using static BeEspectro.Models.ClassBeEspectro;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Text.Json;
@@ -22,7 +22,13 @@ namespace BeEspectro.Data
         public DbSet<Doctors> Doctors {  get; set; }
         public DbSet<Consultas> Consultas { get; set; }
         public DbSet<ProfessionalReview> ProfessionalReviews { get; set; }
+        public DbSet<Exams> Exams { get; set; }
 
+        // Novos 
+        public DbSet<HealthTherapy> HealthTherapies { get; set; }
+        public DbSet<HealthTreatment> HealthTreatments { get; set; }
+        public DbSet<Medicines> Medicines { get; set; }
+        public DbSet<Notes> Notes {  get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -63,6 +69,10 @@ namespace BeEspectro.Data
 
             modelBuilder.Entity<Consultas>().HasKey(c => c.Id);
 
+            modelBuilder.Entity<Exams>().HasKey(e => e.Id);
+
+
+
 
              // � �  Configurar Activities como JSON + ValueComparer
             var comparer = new ValueComparer<List<RoutineActivity>>(
@@ -94,6 +104,12 @@ namespace BeEspectro.Data
                 .HasOne(r => r.User)
                 .WithMany()
                 .HasForeignKey(r => r.UserId);
+
+            // Configurar chaves explícitas para novas tabelas: 
+            modelBuilder.Entity<HealthTherapy>().HasKey(t => t.HealthTherapyId);
+            modelBuilder.Entity<HealthTreatment>().HasKey(t => t.HealthTreatmentId);
+            modelBuilder.Entity<Medicines>().HasKey(m => m.Id);
+            modelBuilder.Entity<Notes>().HasKey(n => n.Id);
         }
     }
 }

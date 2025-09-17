@@ -438,5 +438,81 @@ namespace BeEspectro.Models
             }
         }
 
+        public class Exams
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string Observation { get; set; }
+            public string ResponsibleDoctor { get; set; }
+            public string UserCreation { get; set; }
+            public string File { get; set; }
+            public string TypeOfFile { get; set; }
+            public string Link { get; set; }
+            public string DateCreation { get; set; }
+
+            public Exams()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                Observation = "";
+                ResponsibleDoctor = "";
+                UserCreation = "";
+                File = "";
+                TypeOfFile = "";
+                Link = "";
+                DateCreation = "";
+            }
+        }
+
+        public class Medicines
+        {
+            public int Id { get; set; }
+            public string PatientName { get; set; }
+            public string PatientEmail { get; set; }
+            public string MedicineName { get; set; }
+            public string Description { get; set; }
+            public string ResponsibleDoctor { get; set; }
+            public string UserCreation { get; set; }
+            public string Dosage { get; set; }
+            public string PatientWeight { get; set; }
+            public string RecommendedDose { get; set; }
+            public string DateCreation { get; set; }
+
+            public Medicines()
+            {
+                Id = 0;
+                PatientName = "";
+                PatientEmail = "";
+                MedicineName = "";
+                Description = "";
+                ResponsibleDoctor = "";
+                UserCreation = "";
+                Dosage = "";
+                PatientWeight = "";
+                RecommendedDose = "";
+                DateCreation = "";
+            }
+        }
+
+        public class Notes
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string UserCreation { get; set; }
+            public string DateCreation { get; set; }
+
+            public Notes()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                UserCreation = "";
+                DateCreation = "";
+            }
+        }
+
     }
 }
