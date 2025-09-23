@@ -99,8 +99,13 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// ----------------- UPLOADS -----------------
-var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
+// ----------------- STATIC FILES -----------------
+// 1) Habilita wwwroot (ex.: wwwroot/uploads) 
+app.UseStaticFiles();
+
+// 2) Mantém compatibilidade com a pasta "Uploads" fora do wwwroot
+var uploadsPath = Path.Combine(AppContext.BaseDirectory,
+"Uploads");
 Directory.CreateDirectory(uploadsPath);
 
 app.UseStaticFiles(new StaticFileOptions

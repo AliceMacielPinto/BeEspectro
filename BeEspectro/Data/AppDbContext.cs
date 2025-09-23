@@ -3,6 +3,7 @@ using BeEspectro.Models.HealthHistory;
 using static BeEspectro.Models.ClassBeEspectro;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Text.Json;
+using BeEspectro.Models;
 
 namespace BeEspectro.Data
 {
@@ -29,6 +30,10 @@ namespace BeEspectro.Data
         public DbSet<HealthTreatment> HealthTreatments { get; set; }
         public DbSet<Medicines> Medicines { get; set; }
         public DbSet<Notes> Notes {  get; set; }
+        public DbSet<Emotions> Emotions { get; set; }
+        public DbSet<EmotionSituation> EmotionSituation {  get; set; }
+        public DbSet<EmotionToDo> EmotionToDo {  get; set; }
+        public DbSet<Welcomes> Welcomes { get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
             // Cria o banco/tabelas se ainda não existir
@@ -110,6 +115,20 @@ namespace BeEspectro.Data
             modelBuilder.Entity<HealthTreatment>().HasKey(t => t.HealthTreatmentId);
             modelBuilder.Entity<Medicines>().HasKey(m => m.Id);
             modelBuilder.Entity<Notes>().HasKey(n => n.Id);
+            modelBuilder.Entity<Emotions>().HasKey(e => e.Id);
+            modelBuilder.Entity<EmotionSituation>().HasKey(e => e.Id);
+            modelBuilder.Entity<EmotionToDo>().HasKey(e => e.Id);
+
+            // Relacionamento 1:N -> Emotions x EmotionSituation
+            modelBuilder.Entity<Emotions>()
+                .HasKey(e => e.Id);
+
+            // Relacionamento 1:N -> Emotions x EmotionToDo
+            modelBuilder.Entity<Emotions>()
+                .HasKey(e => e.Id);
+
+            modelBuilder.Entity<Welcomes>()
+               .HasKey(w => w.Id);
         }
     }
 }

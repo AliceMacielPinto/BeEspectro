@@ -514,5 +514,98 @@ namespace BeEspectro.Models
             }
         }
 
+        public class Welcomes
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public string ContentType { get; set; }
+
+            public string? Url { get; set; }
+            public string? File { get; set; }
+            public string? ButtonText { get; set; }
+            public string? ButtonAction { get; set; }
+            public string? AltText { get; set; }
+            public string? Transcript { get; set; }
+            public string? Tags { get; set; }
+            public string UserCreation { get; set; }
+            public string DateCreation { get; set; }
+            public Welcomes()
+            {
+                Id = 0;
+                Title = "";
+                Description = "";
+                ContentType = "Text";
+                Url = "";
+                File = "";
+                ButtonText = "";
+                ButtonAction = "";
+                AltText = "";
+                Transcript = "";
+                Tags = "";
+                UserCreation = "";
+                DateCreation = DateTime.Now.ToString("dd/MM/yyyy HH: mm"); 
+            }
+        }
+
+        public class Emotions
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string EmotionImage { get; set; }
+            public string Description { get; set; }
+            public string Color { get; set; }
+            public string DateCreation { get; set; }
+            public string UserCreation { get; set; }
+
+            public List<EmotionSituation> EmotionSituation { get; set; } = new List<EmotionSituation>();
+            public List<EmotionToDo> EmotionToDo { get; set; } = new List<EmotionToDo>();
+
+            public Emotions()
+            {
+                Id = 0;
+                Title = "";
+                EmotionImage = "";
+                Description = "";
+                Color = "";
+                DateCreation = "";
+                UserCreation = "";
+                EmotionSituation = new List<EmotionSituation>();
+                EmotionToDo = new List<EmotionToDo>();
+            }
+        }
+        public class EmotionSituation
+        {
+            public int Id { get; set; }
+            public string Description { get; set; }
+            public string DateCreation { get; set; }
+            public string UserCreation { get; set; }
+            // FK
+            public int EmotionId { get; set; }
+            public EmotionSituation()
+            {
+                Id = 0;
+                Description = "";
+                DateCreation = "";
+                UserCreation = "";
+            }
+        }
+        public class EmotionToDo
+        {
+            public int Id { get; set; }
+            public string Description { get; set; }
+            public string DateCreation { get; set; }
+            public string UserCreation { get; set; }
+            // FK
+            public int EmotionId { get; set; }
+            public EmotionToDo()
+            {
+                Id = 0;
+                Description = "";
+                DateCreation = "";
+                UserCreation = "";
+            }
+        }
+
     }
 }

@@ -121,6 +121,103 @@ namespace BeEspectro.Migrations
                     b.ToTable("Doctors");
                 });
 
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+EmotionSituation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DateCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmotionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("EmotionsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmotionsId");
+
+                    b.ToTable("EmotionSituation");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+EmotionToDo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DateCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmotionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("EmotionsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmotionsId");
+
+                    b.ToTable("EmotionToDo");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+Emotions", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DateCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmotionImage")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Emotions");
+                });
+
             modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+EventCalendar", b =>
                 {
                     b.Property<int>("Id")
@@ -776,6 +873,58 @@ namespace BeEspectro.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+Welcomes", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AltText")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ButtonAction")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ButtonText")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DateCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("File")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tags")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Transcript")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserCreation")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Welcomes");
+                });
+
             modelBuilder.Entity("BeEspectro.Models.HealthHistory.HealthTherapy", b =>
                 {
                     b.Property<int>("HealthTherapyId")
@@ -936,6 +1085,20 @@ namespace BeEspectro.Migrations
                         .HasForeignKey("DoctorsId");
                 });
 
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+EmotionSituation", b =>
+                {
+                    b.HasOne("BeEspectro.Models.ClassBeEspectro+Emotions", null)
+                        .WithMany("EmotionSituation")
+                        .HasForeignKey("EmotionsId");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+EmotionToDo", b =>
+                {
+                    b.HasOne("BeEspectro.Models.ClassBeEspectro+Emotions", null)
+                        .WithMany("EmotionToDo")
+                        .HasForeignKey("EmotionsId");
+                });
+
             modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+ProfessionalReview", b =>
                 {
                     b.HasOne("BeEspectro.Models.ClassBeEspectro+Doctors", "Professional")
@@ -960,6 +1123,13 @@ namespace BeEspectro.Migrations
                     b.Navigation("Consultas");
 
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+Emotions", b =>
+                {
+                    b.Navigation("EmotionSituation");
+
+                    b.Navigation("EmotionToDo");
                 });
 #pragma warning restore 612, 618
         }
