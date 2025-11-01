@@ -7,6 +7,10 @@ using System.Net;
 using System.Globalization;
 using static BeEspectro.Models.ClassBeEspectro;
 using System.Text.Json.Serialization;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Reflection.PortableExecutable;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Diagnostics.Metrics;
 
 namespace BeEspectro.Models
 {
@@ -607,5 +611,782 @@ namespace BeEspectro.Models
             }
         }
 
+        public class Activity
+        {
+            [Key]
+            public int ActivityId { get; set; }
+
+            [Required]
+            [MaxLength(100)]
+            public string Name { get; set; } = string.Empty;
+
+            [Required]
+            public DateTime Date { get; set; }
+
+            [Required]
+            public TimeSpan Time { get; set; }
+
+            [Required]
+            public int DurationMinutes { get; set; }
+
+            public string? Observations { get; set; }
+
+            [Required]
+            public string UserEmail { get; set; } = string.Empty;
+
+            public string? Professional { get; set; }
+            public string? Location { get; set; }
+            public string? Attachment { get; set; }
+
+            public bool RepeatWeekly { get; set; } = false;
+
+            public int? MinutesBefore { get; set; }
+
+            public bool IsCompleted { get; set; } = false;
+            public string? CompletionComment { get; set; }
+
+            public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+            [MaxLength(20)]
+            public string? Color { get; set; } = "#a5d6a7";
+
+            [NotMapped]
+            public DateTime StartDateTime => Date.Date + Time;
+        }
+        public class EducationContent
+        {
+            public int Id { get; set; }
+
+            // Informações principais
+            public string Title { get; set; } = "";
+            public string Description { get; set; } = "";
+            public string Author { get; set; } = "";
+            public string CreatedBy { get; set; } = "";
+            public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+            // Classificação
+            public string ContentType { get; set; } = "Artigo"; // Artigo, Curso, Vídeo, Evento
+            public string FileType { get; set; } = "";          // Texto, Link, Imagem, Arquivo, Vídeo
+
+            // Conteúdo e anexos
+            public string? TextContent { get; set; }
+            public string? Url { get; set; }
+            public string? ImageFile { get; set; }
+            public string? FilePath { get; set; }
+            public string? Transcript { get; set; }
+            public string? Tags { get; set; }
+
+            // Moderação
+            public string Status { get; set; } = "Pendente";
+            public string? Moderator { get; set; }
+            public DateTime? ModeratedAt { get; set; }
+            public string? RejectionReason { get; set; }
+
+            // Auditoria de alterações
+            public string? LastEditedBy { get; set; }
+            public DateTime? LastEditedAt { get; set; }
+
+            // Auditoria de exclusão
+            public string? DeletionRequestedBy { get; set; }
+            public DateTime? DeletionRequestedAt { get; set; }
+
+            // Extras (curso / evento)
+            public int? ModuleOrder { get; set; }
+            public string? CourseName { get; set; }
+            public DateTime? EventDate { get; set; }
+            public TimeSpan? EventTime { get; set; }
+            public string? EventLocation { get; set; }
+
+            // Relacionamento (1:N) com avaliações e progresso
+            public ICollection<EducationProgress>? Progresses { get; set; }
+
+            // Campo calculado 
+            [NotMapped]
+            public double AverageRating =>
+                Progresses?.Where(p => p.Rating.HasValue).Any() == true
+                    ? Math.Round(Progresses.Where(p => p.Rating.HasValue).Average(p => p.Rating!.Value), 1)
+                    : 0;
+        }
+        public class EducationProgress
+        {
+            public int Id { get; set; }
+            public int ContentId { get; set; }     // FK para EducationContent
+            public string UserEmail { get; set; } = "";
+            public bool IsRead { get; set; } = false;
+            public bool IsFavorite { get; set; } = false;
+            public int? Rating { get; set; }       // 1 a 5 estrelas
+            public string? Comment { get; set; }
+            public DateTime LastAccess { get; set; } = DateTime.Now;
+            public double ProgressLevel { get; set; } = 0.0; // valor entre 0 e 1
+
+            // Navegação
+            public EducationContent? Content { get; set; }
+        }
+
+        public class EducationContentDto
+        {
+            // Dados básicos
+            public string Title { get; set; } = "";
+            public string Description { get; set; } = "";
+            public string Author { get; set; } = "";
+            public string CreatedBy { get; set; } = "";
+            public string ContentType { get; set; } = "Artigo";
+            public string FileType { get; set; } = "";
+
+            // Conteúdo / uploads
+            public string? TextContent { get; set; }
+            public string? Url { get; set; }
+            public string? Tags { get; set; }
+
+            public IFormFile? File { get; set; }
+            public IFormFile? Image { get; set; }
+
+            // Curso / Evento
+            public string? CourseName { get; set; }
+            public int? ModuleOrder { get; set; }
+            public DateTime? EventDate { get; set; }
+            public TimeSpan? EventTime { get; set; }
+            public string? EventLocation { get; set; }
+        }
+        public class EducationUpdateDto
+        {
+            public string? Title { get; set; }
+            public string? Description { get; set; }
+            public string? Author { get; set; }
+            public string? ContentType { get; set; }
+            public string? FileType { get; set; }
+            public string? Url { get; set; }
+            public string? Transcript { get; set; }
+            public string? Tags { get; set; }
+            public string? CourseName { get; set; }
+            public int? ModuleOrder { get; set; }
+            public DateTime? EventDate { get; set; }
+            public string? EventTime { get; set; }
+            public string? EventLocation { get; set; }
+
+            // Arquivos enviados via formulário
+            public IFormFile? ImageFile { get; set; }
+            public IFormFile? FilePath { get; set; }
+
+            // Texto puro (opcional)
+            public string? TextContent { get; set; }
+        }
     }
+
+    public class Places
+    {
+        public int Id { get; set; }
+        public string PlaceName { get; set; }
+        public string Adress { get; set; }
+        public string Category { get; set; }
+        public string Phone { get; set; }
+        public string OpeningHours {  get; set; }
+        public string Latitude {  get; set; }
+        public string Longitude { get; set; }
+        public string DateCreation { get; set; }
+        public string UserCreation { get; set; }
+
+        public string PlacesCharacteristics { get; set; }
+        public List<Evaluation> Evaluation { get; set; } = new List<Evaluation>();
+
+        public Places()
+        {
+            Id = 0;
+            PlaceName = "";
+            Adress = "";
+            Category = "";
+            Phone = "";
+            OpeningHours = "";
+            Latitude = "";
+            Longitude = "";
+            DateCreation = "";
+            UserCreation = "";
+            PlacesCharacteristics ="";
+            Evaluation = new List<Evaluation>();
+        }
+    }
+
+    public class PlacesCharacteristics
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+        public int PlaceId { get; set; }
+        public string CharacteristicsCod { get; set; }
+        public string CharacteristicsName { get; set; }
+        public string DateCreation { get; set; }
+        public string UserCreation { get; set; }
+
+        public PlacesCharacteristics()
+        {
+            CharacteristicsCod = "";
+            CharacteristicsName = "";
+            DateCreation = "";
+            UserCreation = "";
+        }
+    }
+    public class Evaluation
+    {
+        public int Id { get; set; }
+        public int PlaceId { get; set; }
+        public string EvaluationNote { get; set; }
+        public string Comment { get; set; }
+        public string DateCreation { get; set; }
+        public string UserCreation { get; set; }
+
+        public Evaluation()
+        {
+            Id = 0;
+            PlaceId = 0;
+            EvaluationNote = "";
+            Comment = "";
+            DateCreation = "";
+            UserCreation = "";
+        }
+    }
+
+    //PERGUNTAS 
+    public class PreDiagnosisQuestion
+    {
+        [Key] public int Id { get; set; }
+
+        [Required, MaxLength(200)]
+        public string Title { get; set; } = string.Empty;
+
+        [MaxLength(800)]
+        public string? HelpText { get; set; }
+
+        public int Order { get; set; }
+
+        [MaxLength(60)]
+        public string? Category { get; set; }
+
+        public bool IsActive { get; set; } = true;
+
+        [MaxLength(60)]
+        public string FormKey { get; set; } = "mchat-rf";
+
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+    }
+
+    //RESPOSTAS / ENVIO 
+    public class PreDiagnosisSubmission
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int UserId { get; set; }
+        [MaxLength(120)]
+        public string UserEmail { get; set; }= string.Empty;
+
+        public int ScoreYes { get; set; }
+        public int TotalAnswered { get; set; }
+
+        [MaxLength(800)]
+        public string? Guidance { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public List<PreDiagnosisAnswer> Answers { get; set; } = new();
+    }
+
+    public class PreDiagnosisAnswer
+    {
+        [Key] public int Id { get; set; }
+
+        [Required, ForeignKey(nameof(Submission))]
+        public int SubmissionId { get; set; }
+
+        public PreDiagnosisSubmission Submission { get; set; } = null!;
+
+        [Required] public int QuestionId { get; set; }
+
+        [Required, MaxLength(3)]
+        public string Value { get; set; } = "NAO"; // "SIM" ou "NAO" 
+    }
+
+    //DTOs 
+    public class SubmitTestDto
+    {
+        public List<AnswerDto> Answers { get; set; } = new();
+    }
+
+    public class AnswerDto
+    {
+        public int QuestionId { get; set; }
+        public string Value { get; set; } = "NAO";
+    }
+
+    public class SubmissionListItemDto
+    {
+        public int Id { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public int ScoreYes { get; set; }
+        public int TotalAnswered { get; set; }
+        public string? Guidance { get; set; }
+        public string? Level { get; set; }
+    }
+
+    //SUPORTE 
+
+    // ----- Metadados dos questionários ----- 
+    public class ScreeningForm
+    {
+        [Key] public int Id { get; set; }
+        [Required, MaxLength(60)]
+        public string Key { get; set; } = "mchat-rf";   // Ex: mchat-rf, scq, etc. 
+        [Required, MaxLength(100)]
+        public string Title { get; set; } = "M-CHAT-R/F";
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+        [MaxLength(50)]
+        public string AgeRange { get; set; } = "16-30m";          // Ex: "16-30m", "4-11a" 
+        [MaxLength(400)]
+        public string Description { get; set; } = "";
+        public bool IsActive { get; set; } = true;
+        [MaxLength(800)]
+        public string? LegalNotice { get; set; }                 // Copyright, etc. 
+    }
+
+    // ----- Regras de pontuação / classificação ----- 
+    public class ScreeningRule
+    {
+        [Key] public int Id { get; set; }
+        [Required, MaxLength(60)]
+        public string FormKey { get; set; } = "mchat-rf";
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+        public int MinScore { get; set; }
+        public int MaxScore { get; set; }
+        [Required, MaxLength(30)]
+        public string Level { get; set; } = "Baixa";
+        [MaxLength(1000)]
+        public string Guidance { get; set; } = "";
+        public int DisplayOrder { get; set; } = 1;
+    }
+
+    // ----- Recomendações / orientações por nível ----- 
+    public class ScreeningRecommendation
+    {
+        [Key] public int Id { get; set; }
+        [Required, MaxLength(60)]
+        public string FormKey { get; set; } = "mchat-rf";
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+        [Required, MaxLength(30)]
+        public string Level { get; set; } = "Baixa";
+        [MaxLength(120)]
+        public string Title { get; set; } = "Acompanhe o desenvolvimento";
+        [MaxLength(800)]
+        public string Body { get; set; } = "Recomendações conforme resultado do teste.";
+        [MaxLength(300)] public string? LinkUrl { get; set; }
+        [MaxLength(120)]
+        public string? LinkLabel { get; set; }
+        public int DisplayOrder { get; set; } = 1;
+    }
+
+    // ----- Links e conteúdos úteis ----- 
+    public class HelpfulResource
+    {
+        [Key] public int Id { get; set; }
+        [MaxLength(60)]
+        public string FormKey { get; set; } = "mchat-rf";
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+        [Required, MaxLength(120)]
+        public string Title { get; set; } = "Guia de Acolhimento";
+        [MaxLength(400)]
+        public string Description { get; set; } = "";
+        [Required, MaxLength(300)]
+        public string Url { get; set; } = "";
+        public int DisplayOrder { get; set; } = 1;
+    }
+
+    // ----- Consentimento de uso ----- 
+    public class ScreeningConsent
+    {
+        [Key] public int Id { get; set; }
+        [Required] public int UserId { get; set; }
+        public DateTime ConsentedAt { get; set; } = DateTime.UtcNow;
+        [MaxLength(60)]
+        public string FormKey { get; set; } = "mchat-rf";
+        [MaxLength(8)]
+        public string Locale { get; set; } = "pt-BR";
+        public bool AcceptedPrivacy { get; set; } = true;
+        public bool AgreedShareWithCircle { get; set; } = false;
+    }
+
+    // -------------------------- HISTÓRIAS -----------------------
+    public class EmotionStory
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public string Title { get; set; }
+
+        public string Description { get; set; }
+
+        public string UserCreation { get; set; }
+
+        public ICollection<EmotionScene> EmotionScenes { get; set; } = new List<EmotionScene>();
+    }
+
+    public class EmotionScene
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]  // 👈 ADICIONE ESTA LINHA
+        public int Id { get; set; }
+
+        public int StoryId { get; set; }
+
+        [ForeignKey("StoryId")]
+        public EmotionStory Story { get; set; }
+
+        public string SceneText { get; set; }
+        public string SceneImage { get; set; }
+
+        public ICollection<EmotionChoice> EmotionChoices { get; set; }
+    }
+
+    public class EmotionChoice
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]  // 👈 também aqui
+        public int Id { get; set; }
+
+        public int SceneId { get; set; }
+
+        [ForeignKey("SceneId")]
+        public EmotionScene Scene { get; set; }
+
+        public string ChoiceText { get; set; }
+        public string ChoiceImage { get; set; }
+
+        public string ResultType { get; set; }
+        public int? NextSceneId { get; set; }
+    }
+
+    public class Category
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string IconUrl { get; set; }
+        public List<Pictogram> Pictograms { get; set; }
+    }
+
+    public class Pictogram
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string ImageUrl { get; set; }
+        public string VoiceUrl { get; set; }
+
+        // 🔹 Relação com categoria
+        public int CategoryId { get; set; }
+        public Category Category { get; set; }
+    }
+
+    public class Message
+    {
+        public int Id { get; set; }
+        public int UserProfileId { get; set; }
+        public List<Pictogram> Pictograms { get; set; }
+        public string Text { get; set; }
+        public DateTime SentAt { get; set; }
+    }
+
+    public class FavoriteItem
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        public List<Pictogram> Pictograms { get; set; }
+        public string Text { get; set; }
+    }
+
+    // ========================= FÓRUM ========================= 
+ 
+    public class ForumCategory 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty; 
+        [MaxLength(200)] public string? Description { get; set; } 
+        [MaxLength(100)] public string Slug { get; set; } = string.Empty; 
+ 
+        public bool IsPrivate { get; set; } = false; 
+        public string CreatedBy { get; set; } = string.Empty; 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+        public bool IsDeleted { get; set; } = false; 
+ 
+        public ICollection<ForumThread> Threads { get; set; } = new List<ForumThread>(); 
+    } 
+ 
+    public class ForumThread 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int CategoryId { get; set; } 
+        public ForumCategory? Category { get; set; } 
+ 
+        [Required, MaxLength(200)] public string Title { get; set; } = string.Empty; 
+        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty; 
+ 
+        public bool IsLocked { get; set; } = false; 
+        public bool IsPinned { get; set; } = false; 
+        public int Views { get; set; } = 0; 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+        public DateTime? UpdatedAt { get; set; } 
+        public bool IsDeleted { get; set; } = false; 
+ 
+        public ICollection<ForumPost> Posts { get; set; } = new List<ForumPost>(); 
+        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>(); 
+        public ICollection<ThreadSubscription> Subscriptions { get; set; } = new List<ThreadSubscription>(); 
+    } 
+ 
+    public class ForumPost 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int ThreadId { get; set; } 
+        public ForumThread? Thread { get; set; } 
+ 
+        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty; 
+        [Required, MaxLength(3000)] public string Content { get; set; } = string.Empty; 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+        public DateTime? EditedAt { get; set; } 
+        public bool IsDeleted { get; set; } = false; 
+ 
+        // Denúncias 
+        public int ReportsCount { get; set; } = 0; 
+        public bool IsHidden { get; set; } = false; 
+        public DateTime? HiddenAt { get; set; } 
+ 
+        // Remoção/moderação 
+        [MaxLength(120)] public string? DeletedBy { get; set; } 
+        public DateTime? DeletedAt { get; set; } 
+ 
+        public ICollection<ForumAttachment> Attachments { get; set; } = new List<ForumAttachment>(); 
+        public ICollection<PostReaction> Reactions { get; set; } = new List<PostReaction>(); 
+    } 
+ 
+    public class ForumAttachment 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int PostId { get; set; } 
+        public ForumPost? Post { get; set; } 
+ 
+        [MaxLength(255)] public string FileName { get; set; } = string.Empty; 
+        [MaxLength(255)] public string FilePath { get; set; } = string.Empty; 
+        [MaxLength(80)] public string MimeType { get; set; } = string.Empty; 
+ 
+        public long SizeBytes { get; set; } 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+    } 
+ 
+    public class ForumTag 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty; 
+        [Required, MaxLength(100)] public string Slug { get; set; } = string.Empty; 
+ 
+        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>(); 
+    } 
+ 
+    public class ThreadTag 
+    { 
+        public int ThreadId { get; set; } 
+        public ForumThread? Thread { get; set; } 
+ 
+        public int TagId { get; set; } 
+        public ForumTag? Tag { get; set; } 
+    } 
+ 
+    public class PostReaction 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int PostId { get; set; } 
+        public ForumPost? Post { get; set; } 
+ 
+        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty; 
+ 
+        // tipos: like, smile, heart, joy, wow, love... 
+        [MaxLength(20)] public string Type { get; set; } = "like"; 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+    } 
+ 
+    public class ThreadSubscription 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int ThreadId { get; set; } 
+        public ForumThread? Thread { get; set; } 
+ 
+        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty; 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+    } 
+ 
+    public class PostReport 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int PostId { get; set; } 
+        public ForumPost? Post { get; set; } 
+ 
+        [Required, MaxLength(120)] public string ReporterEmail { get; set; } = string.Empty; 
+        [MaxLength(300)] public string Reason { get; set; } = "inadequado"; 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+    } 
+ 
+    public class PostModerationAction 
+    { 
+        [Key] public int Id { get; set; } 
+ 
+        [Required] public int PostId { get; set; } 
+        public ForumPost? Post { get; set; } 
+ 
+        // "keep" | "remove" 
+        [Required, MaxLength(10)] public string Decision { get; set; } = "keep"; 
+        [Required, MaxLength(120)] public string ModeratorEmail { get; set; } = string.Empty; 
+        [MaxLength(300)] public string? Note { get; set; } 
+ 
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+    } 
+ 
+    // ========================= DTOs / VMs ========================= 
+ 
+    // Categorias 
+    public sealed class CategoryCreateDto 
+    { 
+        public string Name { get; set; } = string.Empty; 
+        public string? Description { get; set; } 
+        public bool IsPrivate { get; set; } = false; 
+    } 
+ 
+    public sealed class CategoryVm 
+    { 
+        public int Id { get; set; } 
+        public string Slug { get; set; } = string.Empty; 
+        public string Name { get; set; } = string.Empty; 
+        public string? Description { get; set; } 
+        public int ThreadsCount { get; set; } 
+        public bool IsPrivate { get; set; } 
+    } 
+ 
+    // Threads 
+    public sealed class ThreadCreateDto 
+    { 
+        public int CategoryId { get; set; } 
+        public string Title { get; set; } = string.Empty; 
+        public string? FirstPostContent { get; set; } 
+        public List<string>? Tags { get; set; } 
+    } 
+ 
+    public sealed class ThreadVm 
+    { 
+        public int Id { get; set; } 
+        public int CategoryId { get; set; } 
+        public string Title { get; set; } = string.Empty; 
+        public string AuthorEmail { get; set; } = string.Empty; 
+        public bool IsLocked { get; set; } 
+        public bool IsPinned { get; set; } 
+        public int Views { get; set; } 
+        public DateTime CreatedAt { get; set; } 
+        public IEnumerable<string> Tags { get; set; } = Array.Empty<string>(); 
+    } 
+ 
+    // Posts 
+    public sealed class PostCreateDto 
+    { 
+        public int ThreadId { get; set; } 
+        public string Content { get; set; } = string.Empty; 
+    } 
+ 
+    public sealed class AttachmentVm 
+    { 
+        public int Id { get; set; } 
+        public string FileName { get; set; } = string.Empty; 
+        public string FilePath { get; set; } = string.Empty; 
+        public string MimeType { get; set; } = "application/octet-stream"; 
+        public long SizeBytes { get; set; } 
+    } 
+ 
+    // PostVm com dicionário de reações 
+    public sealed class PostVm 
+    { 
+        public int Id { get; set; } 
+        public int ThreadId { get; set; } 
+        public string AuthorEmail { get; set; } = string.Empty; 
+        public string AuthorName { get; set; } = string.Empty; 
+        public string? AuthorPhotoUrl { get; set; } 
+        public string Content { get; set; } = string.Empty; 
+        public DateTime CreatedAt { get; set; } 
+        public DateTime? EditedAt { get; set; } 
+        public int Likes { get; set; } 
+        public Dictionary<string, int> Reactions { get; set; } = new(); 
+        public IEnumerable<AttachmentVm> Attachments { get; set; } = Array.Empty<AttachmentVm>(); 
+    } 
+ 
+    // Denúncia / Moderação 
+    public sealed class PostReportDto 
+    { 
+        public string Reason { get; set; } = "inadequado"; 
+        public string? Details { get; set; } 
+    } 
+ 
+    public sealed class ResolveReportDto 
+    { 
+        public string? Decision { get; set; } // "keep" | "remove" 
+        public string? Moderator { get; set; } 
+        public string? Note { get; set; } 
+    } 
+ 
+    public sealed class UpdateModerationActionDto 
+    { 
+        public string Decision { get; set; } = "keep"; 
+        public string? Note { get; set; } 
+    } 
+ 
+    public sealed class ModeratedPostVm 
+    { 
+        public int Id { get; set; } 
+        public int ThreadId { get; set; } 
+        public string ThreadTitle { get; set; } = string.Empty; 
+        public string AuthorEmail { get; set; } = string.Empty; 
+        public string Content { get; set; } = string.Empty; 
+ 
+        public string Decision { get; set; } = "keep"; 
+        public string? Moderator { get; set; } 
+        public string? Note { get; set; } 
+        public DateTime CreatedAt { get; set; } 
+ 
+        public int ReportsCount { get; set; } 
+        public bool IsHidden { get; set; } 
+        public DateTime? ReportedAt { get; set; } 
+    } 
+ 
+    // ========================= Paginação ========================= 
+    public sealed class PagedResult<T> 
+    { 
+        public IEnumerable<T> Items { get; } 
+        public int Total { get; } 
+        public int Page { get; } 
+        public int PageSize { get; } 
+ 
+        public PagedResult(IEnumerable<T> items, int total, int page, int pageSize) 
+        { 
+            Items = items; 
+            Total = total; 
+            Page = page; 
+            PageSize = pageSize; 
+        } 
+ 
+    } 
 }

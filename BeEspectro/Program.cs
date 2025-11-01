@@ -7,7 +7,12 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.Extensions.FileProviders;
+using QuestPDF.Infrastructure;
+using static System.Net.Mime.MediaTypeNames;
+using System.Text; 
+using System.Text.Json; // ler o JSON 
 
+// ================== BUILDER ==========
 var builder = WebApplication.CreateBuilder(args);
 
 // ----------------- SQLITE -----------------
@@ -46,12 +51,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = false,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.Zero, 
+            //  adiciona suporte aos claims que vêm no token
+            NameClaimType = "nameid",
+            RoleClaimType = "TypeOfUser"
         };
     });
 
+builder.Services.AddAuthorization(options =>
+{
+    // Qualquer usuário logado 
+    options.AddPolicy("UserOnly", policy => policy.RequireAuthenticatedUser());
+
+    // Somente administradores (TypeOfUser = 1) 
+    options.AddPolicy("AdminOnly", policy => policy.RequireClaim("TypeOfUser", "1"));
+});
+
 // ----------------- CONTROLLERS E SWAGGER -----------------
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -78,6 +100,10 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+// ----------------- QUESTPDF LICENSE -----------------
+QuestPDF.Settings.License = LicenseType.Community; // 👈 Adicionado aqui
+
+
 var app = builder.Build();
 
 // ----------------- MIGRATIONS -----------------
@@ -87,34 +113,114 @@ using (var scope = app.Services.CreateScope())
     dbContext.Database.Migrate();
 }
 
-// ----------------- MIDDLEWARE -----------------
-if (app.Environment.IsDevelopment())
+// ----------------- SEED M-CHAT-R/F ----------------- 
+using (var scope = app.Services.CreateScope())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    // Garante wwwroot/data 
+    if (string.IsNullOrWhiteSpace(app.Environment.WebRootPath))
+        app.Environment.WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+
+    Directory.CreateDirectory(app.Environment.WebRootPath);
+    var dataDir = Path.Combine(app.Environment.WebRootPath, "data");
+    Directory.CreateDirectory(dataDir);
+
+    var jsonPath = Path.Combine(dataDir, "mchat-rf_pt-BR.json");
+
+    try
+    {
+        if (File.Exists(jsonPath))
+        {
+            var json = File.ReadAllText(jsonPath);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            JsonElement questionsElement;
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                questionsElement = root;
+            }
+            else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("questions", out var qEl) && qEl.ValueKind == JsonValueKind.Array)
+            {
+                questionsElement = qEl;
+                if (root.TryGetProperty("copyright", out var cEl) && cEl.ValueKind == JsonValueKind.String)
+                {
+                    var cp = cEl.GetString();
+                    if (!string.IsNullOrWhiteSpace(cp))
+                        Console.WriteLine($"🄫 M-CHAT-R/F: {cp}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("⚠ Formato do mchat - rf_pt - BR.json inválido.Esperado array ou objeto com 'questions'.");
+                questionsElement = default;
+            }
+
+            if (questionsElement.ValueKind == JsonValueKind.Array)
+            {
+                var existingCount = db.PreDiagnosisQuestions.Where(q => q.FormKey == "mchat-rf" && q.Locale == "pt-BR").Count();
+
+                if (existingCount == 0)
+                {
+                    var items = JsonSerializer.Deserialize<List<BeEspectro.Models.PreDiagnosisQuestion>>(questionsElement.GetRawText());
+                    if (items != null && items.Count > 0)
+                    {
+                        db.PreDiagnosisQuestions.AddRange(items);
+                        db.SaveChanges();
+                        Console.WriteLine($"✅ Seed M - CHAT - R / F inserido com {items.Count} perguntas.");
+                    }
+                    else
+                    {
+                        Console.WriteLine("⚠ Nenhuma pergunta válida encontrada no arquivo de seed.");
+                    }
+                }
+                else
+                {
+                    Console.WriteLine($" ℹ Seed M - CHAT - R / F ignorado — {existingCount} perguntas já existentes.");
+                }
+            }
+        }
+        else
+        {
+            Console.WriteLine(" ⚠ Arquivo mchat - rf_pt - BR.json não encontrado em wwwroot / data.");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"❌ Erro ao carregar seed N - CHAT - R / F: {ex.Message}");
+    }
 }
 
-app.UseCors("AllowAll");
-app.UseHttpsRedirection();
-app.UseAuthentication();
-app.UseAuthorization();
+    // ----------------- MIDDLEWARE -----------------
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI();
+    }
 
-// ----------------- STATIC FILES -----------------
-// 1) Habilita wwwroot (ex.: wwwroot/uploads) 
-app.UseStaticFiles();
+    app.UseCors("AllowAll");
+    app.UseHttpsRedirection();
+    app.UseAuthentication();
+    app.UseAuthorization();
 
-// 2) Mantém compatibilidade com a pasta "Uploads" fora do wwwroot
-var uploadsPath = Path.Combine(AppContext.BaseDirectory,
-"Uploads");
-Directory.CreateDirectory(uploadsPath);
+    // ----------------- STATIC FILES -----------------
+    if
+    (string.IsNullOrWhiteSpace(builder.Environment.WebRootPath))
+    {
+        builder.Environment.WebRootPath =
+    Path.Combine(AppContext.BaseDirectory, "wwwroot");
+    }
+    Directory.CreateDirectory(builder.Environment.WebRootPath
+     );
+    var uploadsPath =
+    Path.Combine(builder.Environment.WebRootPath,
+    "uploads");
+    Directory.CreateDirectory(uploadsPath);
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(uploadsPath),
-    RequestPath = "/uploads"
-});
+    app.UseStaticFiles(); // expõe wwwroot 
 
-// ----------------- MAP CONTROLLERS -----------------
-app.MapControllers();
+    // ----------------- MAP CONTROLLERS -----------------
+    app.MapControllers();
 
-app.Run();
+    app.Run();
