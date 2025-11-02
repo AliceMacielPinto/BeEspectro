@@ -192,8 +192,8 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-    // ----------------- MIDDLEWARE -----------------
-    if (app.Environment.IsDevelopment())
+// ----------------- MIDDLEWARE -----------------
+if (app.Environment.IsDevelopment())
     {
         app.UseSwagger();
         app.UseSwaggerUI();
