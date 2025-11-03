@@ -32,14 +32,10 @@ namespace BeEspectro.Controllers
         private List<Erro> erros = new List<Erro>();
 
         // construtor:
-        private readonly IEmailService _email;
-
-        private readonly string jwtSecret = "PiG70VZJulwX5reBI95IL8lr3rIbvlX02i0y";
-        public HealthHistoryController(AppDbContext context, IMemoryCache cache, IEmailService email)
+        public HealthHistoryController(AppDbContext context, IMemoryCache cache)
         {
             _context = context;
             _cache = cache;
-            _email = email;
         }
 
         // ----------------- CREATE -----------------
@@ -165,28 +161,16 @@ namespace BeEspectro.Controllers
         // THERAPIES 
         // ============================ 
 
-        [Authorize]
         [HttpPost("Therapies")]
         public async Task<IActionResult> CreateTherapy(
             [FromForm] string Title,
             [FromForm] string Description,
             [FromForm] DateTime Date,
             [FromForm] string PatientEmail,
-            [FromForm] string ResponsibleDoctorEmail,
             [FromForm] string? Location,
             [FromForm] string? Observations,
             IFormFile? File)
         {
-            var userEmail = User.Identity?.Name;
-            if (string.IsNullOrEmpty(userEmail)) return Unauthorized();
-
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-            var typeOfUserClaim = User.Claims.FirstOrDefault(c => c.Type.Contains("TypeOfUser"))?.Value;
-            var isDoctor = roleClaim == "Doctor" || typeOfUserClaim == "3";
-
-            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == userEmail);
-
-            // Upload 
             string? fileName = null;
             if (File != null && File.Length > 0)
             {
@@ -196,7 +180,7 @@ namespace BeEspectro.Controllers
                 if (File.Length > 5 * 1024 * 1024)
                     return BadRequest("Tamanho máximo 5MB.");
 
-                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Uploads");
+                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
                 Directory.CreateDirectory(uploadsPath);
 
                 fileName = $"{Guid.NewGuid()}{extension}";
@@ -212,28 +196,18 @@ namespace BeEspectro.Controllers
                 File = fileName,
                 Date = Date,
                 PatientEmail = PatientEmail,
-                UserEmail = userEmail,
-                ResponsibleDoctorEmail = ResponsibleDoctorEmail,
+                UserEmail = PatientEmail, // sem login → usa o email informado
                 Location = Location,
                 Observations = Observations,
                 DateCreated = DateTime.Now,
-                Status = "Pendente"
+                Status = "Ativo"
             };
-
-            if (isDoctor && doctor != null && doctor.Status == "Aprovado" && !string.IsNullOrEmpty(doctor.CRM))
-            {
-                therapy.Status = "Aprovado";
-                therapy.Doctor = doctor.Name;
-                therapy.ApprovedBy = doctor.Name;
-                therapy.ApprovedAt = DateTime.Now;
-            }
 
             _context.HealthTherapies.Add(therapy);
             await _context.SaveChangesAsync();
             return Ok(therapy);
         }
 
-        [Authorize]
         [HttpGet("Therapies/ById/{id:int}")]
         public async Task<IActionResult> GetTherapyById(int id)
         {
@@ -242,42 +216,19 @@ namespace BeEspectro.Controllers
             return Ok(therapy);
         }
 
-        [Authorize]
         [HttpGet("Therapies/ByEmail/{email}")]
         public async Task<IActionResult> GetTherapiesByEmail(string email)
         {
-            var userEmail = User.Identity?.Name;
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-            var typeOfUserClaim = User.Claims.FirstOrDefault(c => c.Type.Contains("TypeOfUser"))?.Value;
-            var isDoctor = roleClaim == "Doctor" || typeOfUserClaim == "3";
-
-            // Permite médico visualizar todas as terapias 
-            if (isDoctor)
-            {
-                var all = await _context.HealthTherapies
-                    .Where(t => t.PatientEmail == email || t.UserEmail == email)
-                    .ToListAsync();
-                return Ok(all);
-            }
-
-            // Paciente só vê se for dono do registro 
             var list = await _context.HealthTherapies
-                .Where(t =>
-                    (t.PatientEmail == userEmail || t.UserEmail == userEmail) &&
-                    t.Status == "Aprovado" // paciente só vê aprovadas 
-                )
+                .Where(t => t.PatientEmail == email || t.UserEmail == email)
                 .ToListAsync();
-
             return Ok(list);
         }
 
-        [Authorize]
         [HttpPut("Therapies/Update/{id}")]
         public async Task<IActionResult> UpdateTherapy(int id,
             [FromForm] string Title,
             [FromForm] string Description,
-            [FromForm] string Doctor,
-            [FromForm] string UserEmail,
             [FromForm] DateTime Date,
             [FromForm] string? Location,
             [FromForm] string? Observations,
@@ -288,8 +239,6 @@ namespace BeEspectro.Controllers
 
             therapy.Title = Title;
             therapy.Description = Description;
-            therapy.Doctor = Doctor;
-            therapy.UserEmail = UserEmail;
             therapy.Date = Date;
             therapy.Location = Location;
             therapy.Observations = Observations;
@@ -302,7 +251,7 @@ namespace BeEspectro.Controllers
                 if (File.Length > 5 * 1024 * 1024)
                     return BadRequest("Tamanho máximo 5MB.");
 
-                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Uploads");
+                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
                 Directory.CreateDirectory(uploadsPath);
 
                 var fileName = $"{Guid.NewGuid()}{extension}";
@@ -317,50 +266,6 @@ namespace BeEspectro.Controllers
             return Ok(new { message = "Terapia atualizada com sucesso!" });
         }
 
-        [Authorize]
-        [HttpGet("Therapies/Pending")]
-        public async Task<IActionResult> GetPendingTherapies()
-        {
-            var list = await _context.HealthTherapies
-                .Where(t => t.Status == "Pendente")
-                .ToListAsync();
-
-            return Ok(list);
-        }
-
-        [Authorize]
-        [HttpPost("Therapies/Approve/{id}")]
-        public async Task<IActionResult> ApproveTherapy(int id)
-        {
-            var therapy = await _context.HealthTherapies.FindAsync(id);
-            if (therapy == null) return NotFound();
-
-            therapy.Status = "Aprovado";
-            therapy.ApprovedBy = User.Identity?.Name ?? "Sistema";
-            therapy.ApprovedAt = DateTime.Now;
-            therapy.RejectionReason = null; // limpa motivo se aprovado 
-
-            await _context.SaveChangesAsync();
-            return Ok(new { message = "Terapia aprovada com sucesso!" });
-        }
-
-        [Authorize]
-        [HttpPost("Therapies/Reject/{id}")]
-        public async Task<IActionResult> RejectTherapy(int id, [FromForm] string Reason)
-        {
-            var therapy = await _context.HealthTherapies.FindAsync(id);
-            if (therapy == null) return NotFound();
-
-            therapy.Status = "Rejeitado";
-            therapy.ApprovedBy = User.Identity?.Name ?? "Sistema";
-            therapy.ApprovedAt = DateTime.Now;
-            therapy.RejectionReason = Reason;
-
-            await _context.SaveChangesAsync();
-            return Ok(new { message = "Terapia rejeitada com sucesso!" });
-        }
-
-        [Authorize]
         [HttpDelete("Therapies/Delete/{id}")]
         public async Task<IActionResult> DeleteTherapy(int id)
         {
@@ -377,7 +282,6 @@ namespace BeEspectro.Controllers
         // TREATMENTS 
         // ============================ 
 
-        [Authorize]
         [HttpPost("Treatments")]
         public async Task<IActionResult> CreateTreatment(
             [FromForm] string Title,
@@ -385,21 +289,10 @@ namespace BeEspectro.Controllers
             [FromForm] DateTime StartDate,
             [FromForm] DateTime? EndDate,
             [FromForm] string PatientEmail,
-            [FromForm] string ResponsibleDoctorEmail,
             [FromForm] string? Location,
             [FromForm] string? Observations,
             IFormFile? File)
         {
-            var userEmail = User.Identity?.Name;
-            if (string.IsNullOrEmpty(userEmail)) return Unauthorized();
-
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-            var typeOfUserClaim = User.Claims.FirstOrDefault(c => c.Type.Contains("TypeOfUser"))?.Value;
-            var isDoctor = roleClaim == "Doctor" || typeOfUserClaim == "3";
-
-            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == userEmail);
-
-            // Upload 
             string? fileName = null;
             if (File != null && File.Length > 0)
             {
@@ -409,7 +302,7 @@ namespace BeEspectro.Controllers
                 if (File.Length > 5 * 1024 * 1024)
                     return BadRequest("Tamanho máximo 5MB.");
 
-                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Uploads");
+                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
                 Directory.CreateDirectory(uploadsPath);
 
                 fileName = $"{Guid.NewGuid()}{extension}";
@@ -426,28 +319,18 @@ namespace BeEspectro.Controllers
                 StartDate = StartDate,
                 EndDate = EndDate,
                 PatientEmail = PatientEmail,
-                UserEmail = userEmail,
-                ResponsibleDoctorEmail = ResponsibleDoctorEmail,
+                UserEmail = PatientEmail, // sem login → usa o email informado
                 Location = Location,
                 Observations = Observations,
                 DateCreated = DateTime.Now,
-                Status = "Pendente"
+                Status = "Ativo"
             };
-
-            if (isDoctor && doctor != null && doctor.Status == "Aprovado" && !string.IsNullOrEmpty(doctor.CRM))
-            {
-                treatment.Status = "Ativo";
-                treatment.Doctor = doctor.Name;
-                treatment.ApprovedBy = doctor.Name;
-                treatment.ApprovedAt = DateTime.Now;
-            }
 
             _context.HealthTreatments.Add(treatment);
             await _context.SaveChangesAsync();
             return Ok(treatment);
         }
 
-        [Authorize]
         [HttpGet("Treatments/ById/{id:int}")]
         public async Task<IActionResult> GetTreatmentById(int id)
         {
@@ -456,47 +339,22 @@ namespace BeEspectro.Controllers
             return Ok(treatment);
         }
 
-        [Authorize]
         [HttpGet("Treatments/ByEmail/{email}")]
         public async Task<IActionResult> GetTreatmentsByEmail(string email)
         {
-            var userEmail = User.Identity?.Name;
-            var roleClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-            var typeOfUserClaim = User.Claims.FirstOrDefault(c => c.Type.Contains("TypeOfUser"))?.Value;
-            var isDoctor = roleClaim == "Doctor" || typeOfUserClaim == "3";
-
-            if (string.IsNullOrEmpty(userEmail))
-                return Unauthorized();
-
-            // Se for médico → pode ver todos os tratamentos do paciente 
-            if (isDoctor)
-            {
-                var all = await _context.HealthTreatments
-                    .Where(t => t.PatientEmail == email || t.UserEmail == email)
-                    .ToListAsync();
-                return Ok(all);
-            }
-
-            // Se for paciente → só vê os próprios e somente aprovados/ativos 
             var list = await _context.HealthTreatments
-                .Where(t =>
-                    (t.PatientEmail == userEmail || t.UserEmail == userEmail) &&
-                    (t.Status == "Ativo" || t.Status == "Finalizado") // regra de paciente 
-                )
+                .Where(t => t.PatientEmail == email || t.UserEmail == email)
                 .ToListAsync();
-
             return Ok(list);
         }
 
-        [Authorize]
         [HttpPut("Treatments/Update/{id}")]
         public async Task<IActionResult> UpdateTreatment(int id,
             [FromForm] string Title,
             [FromForm] string Description,
-            [FromForm] string Doctor,
-            [FromForm] string UserEmail,
             [FromForm] DateTime StartDate,
             [FromForm] DateTime? EndDate,
+            [FromForm] string? Location,
             [FromForm] string? Observations,
             IFormFile? File)
         {
@@ -505,11 +363,11 @@ namespace BeEspectro.Controllers
 
             treatment.Title = Title;
             treatment.Description = Description;
-            treatment.Doctor = Doctor;
-            treatment.UserEmail = UserEmail;
             treatment.StartDate = StartDate;
             treatment.EndDate = EndDate;
+            treatment.Location = Location;
             treatment.Observations = Observations;
+            treatment.LastUpdated = DateTime.Now;
 
             if (File != null && File.Length > 0)
             {
@@ -519,7 +377,7 @@ namespace BeEspectro.Controllers
                 if (File.Length > 5 * 1024 * 1024)
                     return BadRequest("Tamanho máximo 5MB.");
 
-                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Uploads");
+                var uploadsPath = Path.Combine(AppContext.BaseDirectory, "Uploads");
                 Directory.CreateDirectory(uploadsPath);
 
                 var fileName = $"{Guid.NewGuid()}{extension}";
@@ -534,52 +392,8 @@ namespace BeEspectro.Controllers
             return Ok(new { message = "Tratamento atualizado com sucesso!" });
         }
 
-        [Authorize]
-        [HttpGet("Treatments/Pending")]
-        public async Task<IActionResult> GetPendingTreatments()
-        {
-            var list = await _context.HealthTreatments
-                .Where(t => t.Status == "Pendente")
-                .ToListAsync();
-
-            return Ok(list);
-        }
-
-        [Authorize]
-        [HttpPost("Treatments/Approve/{id}")]
-        public async Task<IActionResult> ApproveTreatment(int id)
-        {
-            var treatment = await _context.HealthTreatments.FindAsync(id);
-            if (treatment == null) return NotFound();
-
-            treatment.Status = "Ativo";
-            treatment.ApprovedBy = User.Identity?.Name ?? "Sistema";
-            treatment.ApprovedAt = DateTime.Now;
-            treatment.RejectionReason = null;
-
-            await _context.SaveChangesAsync();
-            return Ok(new { message = "Tratamento aprovado com sucesso!" });
-        }
-
-        [Authorize]
-        [HttpPost("Treatments/Reject/{id}")]
-        public async Task<IActionResult> RejectTreatment(int id, [FromForm] string Reason)
-        {
-            var treatment = await _context.HealthTreatments.FindAsync(id);
-            if (treatment == null) return NotFound();
-
-            treatment.Status = "Rejeitado";
-            treatment.ApprovedBy = User.Identity?.Name ?? "Sistema";
-            treatment.ApprovedAt = DateTime.Now;
-            treatment.RejectionReason = Reason;
-
-            await _context.SaveChangesAsync();
-            return Ok(new { message = "Tratamento rejeitado com sucesso!" });
-        }
-
-        [Authorize]
         [HttpDelete("Treatments/Delete/{id}")]
-        public async Task<IActionResult> DeleteHealthTreatment(int id)
+        public async Task<IActionResult> DeleteTreatment(int id)
         {
             var treatment = await _context.HealthTreatments.FindAsync(id);
             if (treatment == null) return NotFound();
@@ -788,7 +602,7 @@ namespace BeEspectro.Controllers
                 // Atualiza os campos
                 existingNote.Title = note.Title;
                 existingNote.Description = note.Description;
-                
+
 
                 _context.Notes.Update(existingNote);
                 _context.SaveChanges();
