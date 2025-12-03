@@ -730,6 +730,10 @@ namespace BeEspectro.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Photo")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -825,6 +829,9 @@ namespace BeEspectro.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("DateCreated")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NameReview")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ProfessionalId")
@@ -1051,6 +1058,10 @@ namespace BeEspectro.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("DateCreation")
                         .HasColumnType("TEXT");
 
@@ -1070,6 +1081,10 @@ namespace BeEspectro.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("LoginUser")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModulesEnabled")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1363,13 +1378,16 @@ namespace BeEspectro.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
                     b.ToTable("ForumCategories");
 
                     b.HasData(
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2025, 11, 1, 2, 29, 23, 183, DateTimeKind.Utc).AddTicks(7529),
+                            CreatedAt = new DateTime(2025, 11, 10, 23, 9, 3, 285, DateTimeKind.Utc).AddTicks(7741),
                             CreatedBy = "system",
                             Description = "Espaço de acolhimento e troca de experiências.",
                             IsDeleted = false,
@@ -1380,7 +1398,7 @@ namespace BeEspectro.Migrations
                         new
                         {
                             Id = 2,
-                            CreatedAt = new DateTime(2025, 11, 1, 2, 29, 23, 183, DateTimeKind.Utc).AddTicks(7536),
+                            CreatedAt = new DateTime(2025, 11, 10, 23, 9, 3, 285, DateTimeKind.Utc).AddTicks(7749),
                             CreatedBy = "system",
                             Description = "Discussões sobre inclusão escolar e práticas pedagógicas.",
                             IsDeleted = false,
@@ -1391,7 +1409,7 @@ namespace BeEspectro.Migrations
                         new
                         {
                             Id = 3,
-                            CreatedAt = new DateTime(2025, 11, 1, 2, 29, 23, 183, DateTimeKind.Utc).AddTicks(7538),
+                            CreatedAt = new DateTime(2025, 11, 10, 23, 9, 3, 285, DateTimeKind.Utc).AddTicks(7752),
                             CreatedBy = "system",
                             Description = "Comunidade voltada a pessoas com TEA.",
                             IsDeleted = false,
@@ -1402,7 +1420,7 @@ namespace BeEspectro.Migrations
                         new
                         {
                             Id = 4,
-                            CreatedAt = new DateTime(2025, 11, 1, 2, 29, 23, 183, DateTimeKind.Utc).AddTicks(7540),
+                            CreatedAt = new DateTime(2025, 11, 10, 23, 9, 3, 285, DateTimeKind.Utc).AddTicks(7755),
                             CreatedBy = "system",
                             Description = "Troca de vivências e apoio para familiares e cuidadores.",
                             IsDeleted = false,
@@ -1413,7 +1431,7 @@ namespace BeEspectro.Migrations
                         new
                         {
                             Id = 5,
-                            CreatedAt = new DateTime(2025, 11, 1, 2, 29, 23, 183, DateTimeKind.Utc).AddTicks(7542),
+                            CreatedAt = new DateTime(2025, 11, 10, 23, 9, 3, 285, DateTimeKind.Utc).AddTicks(7758),
                             CreatedBy = "system",
                             Description = "Organização e divulgação de encontros e eventos.",
                             IsDeleted = false,
@@ -1492,6 +1510,9 @@ namespace BeEspectro.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
                     b.ToTable("ForumTags");
                 });
 
@@ -1545,21 +1566,6 @@ namespace BeEspectro.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime?>("ApprovedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ApprovedBy")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CreatedIp")
-                        .HasColumnType("TEXT");
-
                     b.Property<DateTime>("Date")
                         .HasColumnType("TEXT");
 
@@ -1567,10 +1573,6 @@ namespace BeEspectro.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Doctor")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1587,13 +1589,6 @@ namespace BeEspectro.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PatientEmail")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("RejectionReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ResponsibleDoctorEmail")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1620,29 +1615,10 @@ namespace BeEspectro.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime?>("ApprovedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ApprovedBy")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CreatedIp")
-                        .HasColumnType("TEXT");
-
                     b.Property<DateTime>("DateCreated")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Doctor")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1662,13 +1638,6 @@ namespace BeEspectro.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PatientEmail")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("RejectionReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ResponsibleDoctorEmail")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1930,7 +1899,8 @@ namespace BeEspectro.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PostId");
+                    b.HasIndex("PostId", "UserEmail", "Type")
+                        .IsUnique();
 
                     b.ToTable("PostReactions");
                 });
@@ -1959,7 +1929,8 @@ namespace BeEspectro.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PostId");
+                    b.HasIndex("PostId", "ReporterEmail")
+                        .IsUnique();
 
                     b.ToTable("PostReports");
                 });
@@ -2235,6 +2206,193 @@ namespace BeEspectro.Migrations
                     b.ToTable("ScreeningRules");
                 });
 
+            modelBuilder.Entity("BeEspectro.Models.SosAlert", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("AccuracyMeters")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("ConfirmedByUser")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TriggerSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("longpress");
+
+                    b.Property<string>("UserEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserEmail", "CreatedAt");
+
+                    b.ToTable("SosAlerts", (string)null);
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.SosAlertRecipient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("email");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeliveryResponse")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("queued");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SosAlertId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SosAlertId");
+
+                    b.ToTable("SosAlertRecipients", (string)null);
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.SosContact", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PreferredChannel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("email");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserEmail", "IsActive");
+
+                    b.ToTable("SosContacts", (string)null);
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.SosProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllowOfflineQueue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DefaultMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EnableLongPressActivation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EnableVoiceActivation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FirstAidInstructions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserEmail")
+                        .IsUnique();
+
+                    b.ToTable("SosProfiles", (string)null);
+                });
+
             modelBuilder.Entity("BeEspectro.Models.ThreadSubscription", b =>
                 {
                     b.Property<int>("Id")
@@ -2254,7 +2412,8 @@ namespace BeEspectro.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ThreadId");
+                    b.HasIndex("ThreadId", "UserEmail")
+                        .IsUnique();
 
                     b.ToTable("ThreadSubscriptions");
                 });
@@ -2272,6 +2431,31 @@ namespace BeEspectro.Migrations
                     b.HasIndex("TagId");
 
                     b.ToTable("ThreadTags");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ThreadVisit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ThreadId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserEmail")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ThreadId", "UserEmail")
+                        .IsUnique();
+
+                    b.ToTable("ThreadVisits");
                 });
 
             modelBuilder.Entity("BeEspectro.Models.ClassBeEspectro+Consultas", b =>
@@ -2450,6 +2634,17 @@ namespace BeEspectro.Migrations
                     b.Navigation("Submission");
                 });
 
+            modelBuilder.Entity("BeEspectro.Models.SosAlertRecipient", b =>
+                {
+                    b.HasOne("BeEspectro.Models.SosAlert", "SosAlert")
+                        .WithMany("Recipients")
+                        .HasForeignKey("SosAlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SosAlert");
+                });
+
             modelBuilder.Entity("BeEspectro.Models.ThreadSubscription", b =>
                 {
                     b.HasOne("BeEspectro.Models.ForumThread", "Thread")
@@ -2476,6 +2671,17 @@ namespace BeEspectro.Migrations
                         .IsRequired();
 
                     b.Navigation("Tag");
+
+                    b.Navigation("Thread");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.ThreadVisit", b =>
+                {
+                    b.HasOne("BeEspectro.Models.ForumThread", "Thread")
+                        .WithMany()
+                        .HasForeignKey("ThreadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Thread");
                 });
@@ -2558,6 +2764,11 @@ namespace BeEspectro.Migrations
             modelBuilder.Entity("BeEspectro.Models.PreDiagnosisSubmission", b =>
                 {
                     b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("BeEspectro.Models.SosAlert", b =>
+                {
+                    b.Navigation("Recipients");
                 });
 #pragma warning restore 612, 618
         }

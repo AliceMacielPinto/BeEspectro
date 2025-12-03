@@ -93,6 +93,8 @@ namespace BeEspectro.Controllers
                 existingUser.PhoneNumber = user.PhoneNumber;
                 existingUser.Phone = user.Phone;
                 existingUser.LegalGuardian = user.LegalGuardian;
+                existingUser.Color = user.Color;
+                existingUser.ModulesEnabled = user.ModulesEnabled;
                // existingUser.LoginUser = user.LoginUser;
                // existingUser.Password = user.Password;
                existingUser.TypeOfUser = user.TypeOfUser;
@@ -162,7 +164,9 @@ namespace BeEspectro.Controllers
                         new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
                         new Claim(ClaimTypes.Email, user.Email),
                         new Claim(ClaimTypes.Name, $"{user.Name} {user.LastName}"),
-                        new Claim("TypeOfUser", user.TypeOfUser.ToString())
+                        new Claim("TypeOfUser", user.TypeOfUser.ToString()),
+                        new Claim("Color", user.Color.ToString())
+
                     }),
                     Expires = System.DateTime.UtcNow.AddHours(2),
                     SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
@@ -182,7 +186,8 @@ namespace BeEspectro.Controllers
                         user.Name,
                         user.LastName,
                         user.Email,
-                        user.TypeOfUser
+                        user.TypeOfUser,
+                        user.Color
                     }
                 });
             }

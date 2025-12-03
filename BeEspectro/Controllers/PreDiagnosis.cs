@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using System;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BeEspectro.Api.Controllers
 {
@@ -65,14 +66,28 @@ namespace BeEspectro.Api.Controllers
         // ---- bulk insert (para subir as 20 perguntas oficiais) ----
         public class QuestionSeedDto
         {
-            public string Title { get; set; } = "";
-            public string? HelpText { get; set; }
+            [JsonPropertyName("title")]
+            public string Title { get; set; }
+
+            [JsonPropertyName("helpText")]
+            public string HelpText { get; set; }
+
+            [JsonPropertyName("order")]
             public int Order { get; set; }
-            public string? Category { get; set; }
-            public string FormKey { get; set; } = "mchat-rf";
-            public string Locale { get; set; } = "pt-BR";
-            public bool IsActive { get; set; } = true;
+
+            [JsonPropertyName("category")]
+            public string Category { get; set; }
+
+            [JsonPropertyName("isActive")]
+            public bool IsActive { get; set; }
+
+            [JsonPropertyName("formKey")]
+            public string FormKey { get; set; }
+
+            [JsonPropertyName("locale")]
+            public string Locale { get; set; }
         }
+
 
         // Aceita: (a) array puro [ ...items... ]  OU  (b) wrapper { "questions": [ ... ] }
         [HttpPost("questions/bulk")]

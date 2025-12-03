@@ -10,7 +10,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using BeEspectro.Controllers;
 using static BeEspectro.Models.ClassBeEspectro;
+using static QuestPDF.Helpers.Colors;
 
 
 namespace BeEspectro.Controllers
@@ -20,7 +22,7 @@ namespace BeEspectro.Controllers
     public class EducationController : ControllerBase
     {
         private readonly AppDbContext _context;
-        private readonly IEmailService _email;   // <- volta a injeção
+        private readonly IEmailService _email;   // <- volta a injeção 
         private readonly List<ClassBeEspectro.Erro> erros = new();
 
         public EducationController(AppDbContext context, IEmailService email)
@@ -29,7 +31,7 @@ namespace BeEspectro.Controllers
             _email = email;
         }
 
-        // ----------------- CREATE -----------------
+        // ----------------- CREATE ----------------- 
         [HttpPost("CreateEducation")]
         public IActionResult CreateEducation([FromForm] EducationContentDto dto)
         {
@@ -40,12 +42,12 @@ namespace BeEspectro.Controllers
                 if (dto == null)
                     return BadRequest("Conteúdo inválido.");
 
-                // Normaliza o tipo de conteúdo
+                // Normaliza o tipo de conteúdo 
                 var contentType = string.IsNullOrWhiteSpace(dto.ContentType)
                     ? "Artigo"
                     : char.ToUpper(dto.ContentType[0]) + dto.ContentType.Substring(1).ToLower();
 
-                // Detecta se o conteúdo é vídeo (YouTube, Vimeo, etc.)
+                // Detecta se o conteúdo é vídeo (YouTube, Vimeo, etc.) 
                 string detectedFileType = dto.FileType;
                 if (!string.IsNullOrEmpty(dto.Url))
                 {
@@ -56,7 +58,7 @@ namespace BeEspectro.Controllers
                     }
                 }
 
-                // Monta entidade principal
+                // Monta entidade principal 
                 var education = new EducationContent
                 {
                     Title = dto.Title?.Trim(),
@@ -77,7 +79,7 @@ namespace BeEspectro.Controllers
                     CreatedAt = DateTime.Now
                 };
 
-                // Upload de arquivo (PDF, DOC etc.)
+                // Upload de arquivo (PDF, DOC etc.) 
                 if (dto.File != null && dto.File.Length > 0)
                 {
                     var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "education");
@@ -95,7 +97,7 @@ namespace BeEspectro.Controllers
                     education.FilePath = $"/uploads/education/{fileName}";
                 }
 
-                // Upload de imagem
+                // Upload de imagem 
                 if (dto.Image != null && dto.Image.Length > 0)
                 {
                     var uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "education");
@@ -125,86 +127,110 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- UPDATE -----------------
+        // ----------------- UPDATE ----------------- 
         [HttpPut("UpdateEducation/{id}")]
-        public async Task<IActionResult> UpdateEducation(int id, [FromForm] EducationUpdateDto dto)
+        public async Task<IActionResult> UpdateEducation(
+            int id,
+            [FromForm] EducationUpdateDto dto,
+            [FromQuery] string userEmail
+        )
         {
             try
             {
                 erros.Clear();
 
+                if (string.IsNullOrWhiteSpace(userEmail))
+                    return BadRequest("Usuário não informado.");
+
                 var existing = _context.EducationContents.Find(id);
                 if (existing == null)
                     return NotFound("Conteúdo não encontrado.");
 
-                // Campos de texto
-                existing.Title = dto.Title;
-                existing.Description = dto.Description;
-                existing.Author = dto.Author;
-                existing.ContentType = dto.ContentType;
-                existing.FileType = dto.FileType;
-                existing.Url = dto.Url;
-                existing.Transcript = dto.Transcript;
-                existing.Tags = dto.Tags;
-                existing.CourseName = dto.CourseName;
-                existing.ModuleOrder = dto.ModuleOrder;
-                existing.EventDate = dto.EventDate;
-                if (TimeSpan.TryParse(dto.EventTime, out var parsedTime))
-                    existing.EventTime = parsedTime;
-                else
-                    existing.EventTime = null; // limpa caso seja inválido ou vazio
-                existing.EventLocation = dto.EventLocation;
-                existing.TextContent = dto.TextContent;
+                // Somente o autor pode editar 
+                if (!string.Equals(existing.CreatedBy, userEmail, StringComparison.OrdinalIgnoreCase))
+                    return Forbid("Somente o autor pode editar este conteúdo.");
 
-                // Upload imagem
-                if (dto.ImageFile != null)
+                // Bloqueia edição enquanto estiver pendente ou aguardando exclusão 
+                if (existing.Status == "Pendente" || existing.Status == "Exclusão Pendente")
+                    return BadRequest("O conteúdo está em análise e não pode ser alterado agora.");
+
+                // -------- Campos básicos -------- 
+                existing.Title = dto.Title ?? existing.Title;
+                existing.Description = dto.Description ?? existing.Description;
+                existing.Author = dto.Author ?? existing.Author;
+                existing.ContentType = dto.ContentType ?? existing.ContentType;
+                existing.FileType = dto.FileType ?? existing.FileType;
+                existing.Url = dto.Url ?? existing.Url;
+                existing.Transcript = dto.Transcript ?? existing.Transcript;
+                existing.Tags = dto.Tags ?? existing.Tags;
+                existing.CourseName = dto.CourseName ?? existing.CourseName;
+                existing.ModuleOrder = dto.ModuleOrder ?? existing.ModuleOrder;
+                existing.EventLocation = dto.EventLocation ?? existing.EventLocation;
+
+                if (dto.EventDate.HasValue)
+                    existing.EventDate = dto.EventDate;
+
+                if (dto.EventTime != null)
                 {
-                    var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
-                    if (!Directory.Exists(uploadsFolder))
-                        Directory.CreateDirectory(uploadsFolder);
+                    if (TimeSpan.TryParse(dto.EventTime, out var parsedTime))
+                        existing.EventTime = parsedTime;
+                    else
+                        existing.EventTime = null;
+                }
 
+                if (!string.IsNullOrWhiteSpace(dto.TextContent))
+                    existing.TextContent = dto.TextContent;
+
+                // -------- Uploads -------- 
+                var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "education");
+                if (!Directory.Exists(uploadsFolder))
+                    Directory.CreateDirectory(uploadsFolder);
+
+                if (dto.ImageFile != null && dto.ImageFile.Length > 0)
+                {
                     var fileName = $"{Guid.NewGuid()}_{dto.ImageFile.FileName}";
                     var filePath = Path.Combine(uploadsFolder, fileName);
-
-                    using (var stream = new FileStream(filePath, FileMode.Create))
-                    {
-                        await dto.ImageFile.CopyToAsync(stream);
-                    }
-
-                    existing.ImageFile = $"/uploads/{fileName}";
+                    using var stream = new FileStream(filePath, FileMode.Create);
+                    await dto.ImageFile.CopyToAsync(stream);
+                    existing.ImageFile = $"/uploads/education/{fileName}";
                 }
 
-                // Upload arquivo comum
-                if (dto.FilePath != null)
+                if (dto.FilePath != null && dto.FilePath.Length > 0)
                 {
-                    var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
-                    if (!Directory.Exists(uploadsFolder))
-                        Directory.CreateDirectory(uploadsFolder);
-
                     var fileName = $"{Guid.NewGuid()}_{dto.FilePath.FileName}";
                     var filePath = Path.Combine(uploadsFolder, fileName);
-
-                    using (var stream = new FileStream(filePath, FileMode.Create))
-                    {
-                        await dto.FilePath.CopyToAsync(stream);
-                    }
-
-                    existing.FilePath = $"/uploads/{fileName}";
+                    using var stream = new FileStream(filePath, FileMode.Create);
+                    await dto.FilePath.CopyToAsync(stream);
+                    existing.FilePath = $"/uploads/education/{fileName}";
                 }
 
-                // Status e auditoria
-                existing.Status = "Pendente";
-                existing.Moderator = null;
-                existing.ModeratedAt = null;
-                existing.RejectionReason = null;
-                existing.CreatedAt = DateTime.Now;
+                // -------- Auditoria -------- 
+                existing.LastEditedAt = DateTime.UtcNow;
+                existing.LastEditedBy = userEmail;
+
+                // -------- Regras de status -------- 
+                if (existing.Status == "Rejeitado" || existing.Status == "Rascunho")
+                {
+                    // Reenvia para moderação 
+                    existing.Status = "Pendente";
+                    existing.Moderator = null;
+                    existing.ModeratedAt = null;
+
+                }
+                else if (existing.Status == "Aprovado")
+                {
+                    // ✏Permite editar sem perder o status de publicado 
+                    //notificar moderador sobre a atualização 
+                }
 
                 _context.EducationContents.Update(existing);
                 await _context.SaveChangesAsync();
 
                 return Ok(new
                 {
-                    message = "Conteúdo atualizado e reenviado para moderação.",
+                    message = existing.Status == "Aprovado"
+                        ? "Conteúdo atualizado com sucesso (mantido como aprovado)."
+                        : "Conteúdo atualizado e reenviado para moderação.",
                     content = existing
                 });
             }
@@ -215,7 +241,8 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- DELETE (com moderação) -----------------
+
+        // ----------------- DELETE (com moderação) ----------------- 
         [HttpDelete("DeleteEducation/{id}")]
         public IActionResult DeleteEducation(int id)
         {
@@ -227,7 +254,7 @@ namespace BeEspectro.Controllers
                 if (existing == null)
                     return NotFound("Conteúdo não encontrado.");
 
-                // Em vez de excluir do banco, envia para moderação
+                // Em vez de excluir do banco, envia para moderação 
                 existing.Status = "Exclusão Pendente";
                 existing.Moderator = null;
                 existing.ModeratedAt = null;
@@ -245,7 +272,7 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- REQUEST DELETE -----------------
+        // ----------------- REQUEST DELETE ----------------- 
         [HttpPut("RequestDelete/{id}")]
         public IActionResult RequestDelete(int id, [FromBody] string userEmail)
         {
@@ -260,7 +287,7 @@ namespace BeEspectro.Controllers
                 if (content == null)
                     return NotFound("Conteúdo não encontrado.");
 
-                // Marca o conteúdo como pendente de exclusão
+                // Marca o conteúdo como pendente de exclusão 
                 content.Status = "Exclusão Pendente";
                 content.DeletionRequestedBy = userEmail;
                 content.DeletionRequestedAt = DateTime.Now;
@@ -276,7 +303,7 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- APPROVE -----------------
+        // ----------------- APPROVE ----------------- 
         [HttpPut("ApproveEducation/{id}")]
         public async Task<IActionResult> ApproveEducation(int id, [FromBody] string moderator)
         {
@@ -291,14 +318,14 @@ namespace BeEspectro.Controllers
                 if (content == null)
                     return NotFound("Conteúdo não encontrado.");
 
-                // Verifica tipo de aprovação
+                // Verifica tipo de aprovação 
                 if (content.Status == "Exclusão Pendente")
                 {
-                    // Caso especial: exclusão confirmada
+                    // Caso especial: exclusão confirmada 
                     _context.EducationContents.Remove(content);
                     _context.SaveChanges();
 
-                    // Notifica autor
+                    // Notifica autor 
                     if (!string.IsNullOrEmpty(content.CreatedBy))
                     {
                         var body = $"Olá!\n\nSeu conteúdo \"{content.Title}\" foi excluído definitivamente após revisão do moderador {moderator}.\n\nEquipe Espectro";
@@ -309,14 +336,14 @@ namespace BeEspectro.Controllers
                 }
                 else
                 {
-                    // Caso padrão: aprovação de novo conteúdo ou edição
+                    // Caso padrão: aprovação de novo conteúdo ou edição 
                     content.Status = "Aprovado";
                     content.Moderator = moderator;
                     content.ModeratedAt = DateTime.Now;
 
                     _context.SaveChanges();
 
-                    // Notificação de aprovação
+                    // Notificação de aprovação 
                     if (!string.IsNullOrEmpty(content.CreatedBy))
                     {
                         var body = $"Olá!\n\nSeu conteúdo \"{content.Title}\" foi aprovado por {moderator}.\n\nEquipe Espectro";
@@ -334,7 +361,7 @@ namespace BeEspectro.Controllers
         }
 
 
-        // ----------------- REJECT -----------------
+        // ----------------- REJECT ----------------- 
         [HttpPut("RejectEducation/{id}")]
         public async Task<IActionResult> RejectEducation(int id, [FromBody] RejectRequest req)
         {
@@ -352,17 +379,17 @@ namespace BeEspectro.Controllers
                 if (content == null)
                     return NotFound("Conteúdo não encontrado.");
 
-                // Caso especial: rejeição de exclusão
+                // Caso especial: rejeição de exclusão 
                 if (content.Status == "Exclusão Pendente")
                 {
-                    content.Status = "Aprovado"; // volta ao status anterior
+                    content.Status = "Aprovado"; // volta ao status anterior 
                     content.RejectionReason = req.Reason;
                     content.Moderator = req.Moderator;
                     content.ModeratedAt = DateTime.Now;
 
                     _context.SaveChanges();
 
-                    // Notifica autor
+                    // Notifica autor 
                     if (!string.IsNullOrEmpty(content.CreatedBy))
                     {
                         var body = $"Olá!\n\nSua solicitação de exclusão do conteúdo \"{content.Title}\" foi rejeitada.\nMotivo: {req.Reason}\n\nEquipe Espectro";
@@ -373,7 +400,7 @@ namespace BeEspectro.Controllers
                 }
                 else
                 {
-                    // Caso padrão: rejeição de criação ou edição
+                    // Caso padrão: rejeição de criação ou edição 
                     content.Status = "Rejeitado";
                     content.RejectionReason = req.Reason;
                     content.Moderator = req.Moderator;
@@ -381,7 +408,7 @@ namespace BeEspectro.Controllers
 
                     _context.SaveChanges();
 
-                    // Notificação
+                    // Notificação 
                     if (!string.IsNullOrEmpty(content.CreatedBy))
                     {
                         var body = $"Olá!\n\nSeu conteúdo \"{content.Title}\" foi rejeitado.\nMotivo: {req.Reason}\n\nEquipe Espectro";
@@ -398,7 +425,7 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- LIST PENDING DELETIONS -----------------
+        // ----------------- LIST PENDING DELETIONS ----------------- 
         [HttpGet("GetDeletionPendingEducations")]
         public IActionResult GetDeletionPendingEducations()
         {
@@ -439,7 +466,7 @@ namespace BeEspectro.Controllers
             }
         }
 
-        // ----------------- GET BY ID -----------------
+        // ----------------- GET BY ID ----------------- 
         [HttpGet("GetEducation/{id}")]
         public IActionResult GetEducation(int id, [FromQuery] string? userEmail = null)
         {
@@ -484,214 +511,223 @@ namespace BeEspectro.Controllers
                                 p.Comment,
                                 p.LastAccess
                             })
-                            .ToList(),
-
-                        // 🚀 Progresso do usuário
+                            .ToList(), 
+ 
+                        //  Progresso do usuário
                         Progress = userEmail != null
                             ? c.Progresses.Any(p => p.UserEmail == userEmail && p.IsRead) ? 1.0 : 0.0
                             : 0.0
-                    })
+                    }) 
                     .FirstOrDefault();
 
-                if (education == null)
-                    return NotFound("Conteúdo não encontrado.");
+            if (education == null)
+                return NotFound("Conteúdo não encontrado.");
 
-                return Ok(education);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+            return Ok(education);
+        } 
+            catch (Exception ex) 
+            { 
+                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), "")); 
                 return StatusCode(500, erros);
-            }
-        }
+    }
+}
 
-        // ----------------- LISTINGS ----------------
-        [HttpGet("GetAllEducations")]
-        public IActionResult GetAllEducations()
-        {
-            try
-            {
-                var list = _context.EducationContents.ToList();
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo encontrado.");
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+// ----------------- LISTINGS ---------------- 
+[HttpGet("GetAllEducations")]
+public IActionResult GetAllEducations()
+{
+    try
+    {
+        var list = _context.EducationContents.ToList();
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo encontrado.");
+        return Ok(list);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
 
-        [HttpGet("GetAllEducationsByUser/{email}")]
-        public IActionResult GetAllEducationsByUser(string email)
-        {
-            try
-            {
-                var list = _context.EducationContents.Where(c => c.CreatedBy == email).ToList();
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo encontrado para este usuário.");
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+[HttpGet("GetAllEducationsByUser/{email}")]
+public IActionResult GetAllEducationsByUser(string email)
+{
+    try
+    {
+        var list = _context.EducationContents.Where(c => c.CreatedBy == email).ToList();
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo encontrado para este usuário.");
+        return Ok(list);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
 
-        [HttpGet("GetApprovedEducations")]
-        public IActionResult GetApprovedEducations([FromQuery] string? userEmail = null)
-        {
-            try
+[HttpGet("GetApprovedEducations")]
+public IActionResult GetApprovedEducations([FromQuery] string? userEmail = null)
+{
+    try
+    {
+        var list = _context.EducationContents
+            .Include(c => c.Progresses)
+            .Where(c => c.Status == "Aprovado")
+            .OrderByDescending(c => c.ModeratedAt ?? c.CreatedAt)
+            .Select(c => new
             {
-                var list = _context.EducationContents
-                    .Include(c => c.Progresses)
-                    .Where(c => c.Status == "Aprovado")
-                    .Select(c => new
+                c.Id,
+                c.Title,
+                c.Description,
+                c.Author,
+                c.ContentType,
+                c.FileType,
+                c.Url,
+                c.FilePath,
+                c.ImageFile,
+                c.Tags,
+                c.CourseName,
+                c.EventDate,
+                c.EventLocation,
+                c.CreatedBy,
+                c.CreatedAt,
+                c.Status,
+
+                // Campos de aprovação 
+                approvedBy = c.Moderator,
+                approvedAt = c.ModeratedAt,
+                Moderator = c.Moderator,
+                ModeratedAt = c.ModeratedAt, 
+ 
+                        //  Avaliação média e total de comentários
+
+                AverageRating = c.Progresses
+                    .Where(p => p.Rating.HasValue)
+                    .Average(p => (double?)p.Rating) ?? 0,
+
+                TotalReviews = c.Progresses
+                    .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)), 
+ 
+                        //  Última avaliação(resumo)
+
+                LastReview = c.Progresses
+                    .Where(p => !string.IsNullOrEmpty(p.Comment))
+                    .OrderByDescending(p => p.LastAccess)
+                    .Select(p => new
                     {
-                        c.Id,
-                        c.Title,
-                        c.Description,
-                        c.Author,
-                        c.ContentType,
-                        c.FileType,
-                        c.Url,
-                        c.FilePath,
-                        c.ImageFile,
-                        c.Tags,
-                        c.CourseName,
-                        c.EventDate,
-                        c.EventLocation,
-                        c.CreatedBy,
-                        c.CreatedAt,
-                        c.Status,
-
-                        // ⭐ Avaliação média e total de comentários
-                        AverageRating = c.Progresses
-                            .Where(p => p.Rating.HasValue)
-                            .Average(p => (double?)p.Rating) ?? 0,
-
-                        TotalReviews = c.Progresses
-                            .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)),
-
-                        // 💬 Última avaliação (resumo)
-                        LastReview = c.Progresses
-                            .Where(p => !string.IsNullOrEmpty(p.Comment))
-                            .OrderByDescending(p => p.LastAccess)
-                            .Select(p => new
-                            {
-                                p.UserEmail,
-                                p.Rating,
-                                p.Comment,
-                                p.LastAccess
-                            })
-                            .FirstOrDefault(),
-
-                        // 📈 Progresso com suporte a parcial (compatível com double normal)
-                        ProgressLevel = userEmail != null
-                            ? c.Progresses
-                                .Where(p => p.UserEmail == userEmail)
-                                .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
-                                .FirstOrDefault()
-                                .GetValueOrDefault()
-                            : 0.0,
-
-                        ProgressValue = userEmail != null
-                            ? c.Progresses
-                                .Where(p => p.UserEmail == userEmail)
-                                .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
-                                .FirstOrDefault()
-                                .GetValueOrDefault()
-                            : 0.0,
-
-                        ProgressPercent = userEmail != null
-                            ? (int)(c.Progresses
-                                .Where(p => p.UserEmail == userEmail)
-                                .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
-                                .FirstOrDefault()
-                                .GetValueOrDefault() * 100)
-                            : 0
+                        p.UserEmail,
+                        p.Rating,
+                        p.Comment,
+                        p.LastAccess
                     })
-                    .OrderByDescending(c => c.CreatedAt)
-                    .ToList();
+                    .FirstOrDefault(), 
+ 
+                        //  Progresso(mantido)
 
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo aprovado encontrado.");
+                ProgressLevel = userEmail != null
+                    ? c.Progresses
+                        .Where(p => p.UserEmail == userEmail)
+                        .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
+                        .FirstOrDefault()
+                        .GetValueOrDefault()
+                    : 0.0,
 
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+                ProgressValue = userEmail != null
+                    ? c.Progresses
+                        .Where(p => p.UserEmail == userEmail)
+                        .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
+                        .FirstOrDefault()
+                        .GetValueOrDefault()
+                    : 0.0,
 
-        [HttpGet("GetPendingEducations")]
-        public IActionResult GetPendingEducations()
-        {
-            try
-            {
-                var list = _context.EducationContents.Where(c => c.Status == "Pendente").ToList();
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo pendente encontrado.");
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+                ProgressPercent = userEmail != null
+                    ? (int)(c.Progresses
+                        .Where(p => p.UserEmail == userEmail)
+                        .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
+                        .FirstOrDefault()
+                        .GetValueOrDefault() * 100)
+                    : 0
+            })
+            .ToList();
 
-        // ----------------- SEARCH -----------------
-        [HttpGet("SearchEducations")]
-        public IActionResult SearchEducations([FromQuery] string query)
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(query))
-                    return BadRequest("Termo de busca não pode ser vazio.");
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo aprovado encontrado.");
 
-                query = query.ToLower();
-                var results = _context.EducationContents.Where(c =>
-                    (c.Title ?? "").ToLower().Contains(query) ||
-                    (c.Description ?? "").ToLower().Contains(query) ||
-                    (c.Author ?? "").ToLower().Contains(query) ||
-                    (c.Tags ?? "").ToLower().Contains(query) ||
-                    (c.CourseName ?? "").ToLower().Contains(query) ||
-                    (c.EventLocation ?? "").ToLower().Contains(query)
-                ).ToList();
+        return Ok(list);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
 
-                if (!results.Any())
-                    return NotFound("Nenhum conteúdo encontrado.");
-                return Ok(results);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+[HttpGet("GetPendingEducations")]
+public IActionResult GetPendingEducations()
+{
+    try
+    {
+        var list = _context.EducationContents.Where(c => c.Status == "Pendente").ToList();
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo pendente encontrado.");
+        return Ok(list);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
 
-        // ----------------- EVENTS / COURSES -----------------
-        [HttpGet("GetUpcomingEducations")]
-        public IActionResult GetUpcomingEducations()
-        {
-            try
-            {
-                var now = DateTime.Now;
+// ----------------- SEARCH ----------------- 
+[HttpGet("SearchEducations")]
+public IActionResult SearchEducations([FromQuery] string query)
+{
+    try
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return BadRequest("Termo de busca não pode ser vazio.");
 
-                // Primeiro busca os eventos aprovados no banco (sem comparar TimeSpan)
-                var eventsQuery = _context.EducationContents
-                    .Include(c => c.Progresses)
-                    .Where(c => c.ContentType == "Evento"
-                             && c.Status == "Aprovado"
-                             && c.EventDate != null)
-                    .AsEnumerable(); // 🔹 passa a operar em memória a partir daqui
+        query = query.ToLower();
+        var results = _context.EducationContents.Where(c =>
+            (c.Title ?? "").ToLower().Contains(query) ||
+            (c.Description ?? "").ToLower().Contains(query) ||
+            (c.Author ?? "").ToLower().Contains(query) ||
+            (c.Tags ?? "").ToLower().Contains(query) ||
+            (c.CourseName ?? "").ToLower().Contains(query) ||
+            (c.EventLocation ?? "").ToLower().Contains(query)
+        ).ToList();
 
-                // Depois, filtra em memória pela data/hora atual
+        if (!results.Any())
+            return NotFound("Nenhum conteúdo encontrado.");
+        return Ok(results);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+// ----------------- EVENTS / COURSES ----------------- 
+[HttpGet("GetUpcomingEducations")]
+public IActionResult GetUpcomingEducations()
+{
+    try
+    {
+        var now = DateTime.Now;
+
+        // Primeiro busca os eventos aprovados no banco (sem comparar TimeSpan) 
+        var eventsQuery = _context.EducationContents
+            .Include(c => c.Progresses)
+            .Where(c => c.ContentType == "Evento"
+                     && c.Status == "Aprovado"
+                     && c.EventDate != null)
+            .AsEnumerable(); //  passa a operar em memória a partir daqui
+
+                // Depois, filtra em memória pela data/hora atual 
                 var events = eventsQuery
                     .Where(c =>
                         c.EventDate > now.Date ||
@@ -740,69 +776,70 @@ namespace BeEspectro.Controllers
                     .ThenBy(c => c.EventTime)
                     .ToList();
 
-                if (!events.Any())
-                    return NotFound("Nenhum evento futuro encontrado.");
+        if (!events.Any())
+            return NotFound("Nenhum evento futuro encontrado.");
 
-                return Ok(events);
-            }
-            catch (Exception ex)
+        return Ok(events);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+[HttpGet("GetCourses")]
+public IActionResult GetCourses([FromQuery] string? courseName = null, [FromQuery] string? userEmail = null)
+{
+    try
+    {
+        var list = _context.EducationContents
+            .Include(c => c.Progresses)
+            .Where(c => c.ContentType == "Curso" && c.Status == "Aprovado")
+            .Where(c => string.IsNullOrWhiteSpace(courseName) || c.CourseName.Contains(courseName))
+            .Select(c => new
             {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+                c.Id,
+                c.Title,
+                c.Description,
+                c.Author,
+                c.ContentType,
+                c.FileType,
+                c.Url,
+                c.FilePath,
+                c.ImageFile,
+                c.Tags,
+                c.CourseName,
+                c.ModuleOrder,
+                c.CreatedAt,
+                c.CreatedBy, 
+ 
+                        //  Média e total de avaliações
 
-        [HttpGet("GetCourses")]
-        public IActionResult GetCourses([FromQuery] string? courseName = null, [FromQuery] string? userEmail = null)
-        {
-            try
-            {
-                var list = _context.EducationContents
-                    .Include(c => c.Progresses)
-                    .Where(c => c.ContentType == "Curso" && c.Status == "Aprovado")
-                    .Where(c => string.IsNullOrWhiteSpace(courseName) || c.CourseName.Contains(courseName))
-                    .Select(c => new
-                    {
-                        c.Id,
-                        c.Title,
-                        c.Description,
-                        c.Author,
-                        c.ContentType,
-                        c.FileType,
-                        c.Url,
-                        c.FilePath,
-                        c.ImageFile,
-                        c.Tags,
-                        c.CourseName,
-                        c.ModuleOrder,
-                        c.CreatedAt,
-                        c.CreatedBy,
+                AverageRating = c.Progresses
+                    .Where(p => p.Rating.HasValue)
+                    .Average(p => (double?)p.Rating) ?? 0,
 
-                        // ⭐ Média e total de avaliações
-                        AverageRating = c.Progresses
-                            .Where(p => p.Rating.HasValue)
-                            .Average(p => (double?)p.Rating) ?? 0,
-
-                        TotalReviews = c.Progresses
-                            .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)),
-
-                        // 🔹 Progresso do usuário com suporte a andamento
+                TotalReviews = c.Progresses
+                    .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)), 
+ 
+                        //  Progresso do usuário com suporte a andamento
                         ProgressLevel = userEmail != null
                             ? c.Progresses
                                 .Where(p => p.UserEmail == userEmail)
                                 .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
                                 .FirstOrDefault()
                                 .GetValueOrDefault()
-                            : 0.0,
-
+                            : 0.0, 
+ 
                         ProgressValue = userEmail != null
                             ? c.Progresses
                                 .Where(p => p.UserEmail == userEmail)
                                 .Select(p => (double?)(p.ProgressLevel > 0 ? p.ProgressLevel : (p.IsRead ? 1.0 : 0.0)))
                                 .FirstOrDefault()
                                 .GetValueOrDefault()
-                            : 0.0,
-
+                            : 0.0, 
+ 
                         ProgressPercent = userEmail != null
                             ? (int)(c.Progresses
                                 .Where(p => p.UserEmail == userEmail)
@@ -810,478 +847,486 @@ namespace BeEspectro.Controllers
                                 .FirstOrDefault()
                                 .GetValueOrDefault() * 100)
                             : 0
-                    })
+                    }) 
                     .OrderBy(c => c.ModuleOrder ?? int.MaxValue)
                     .ToList();
 
-                if (!list.Any())
-                    return NotFound("Nenhum curso encontrado.");
+    if (!list.Any())
+        return NotFound("Nenhum curso encontrado.");
 
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
+    return Ok(list);
+} 
+            catch (Exception ex) 
+            { 
                 erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        // ----------------- LISTAGEM COMPLETA COM AVALIAÇÕES -----------------
+return StatusCode(500, erros); 
+            } 
+        } 
+ 
+        // ----------------- LISTAGEM COMPLETA COM AVALIAÇÕES ----------------- 
         [HttpGet("GetEducationsWithRatings")]
-        public IActionResult GetEducationsWithRatings(
+public IActionResult GetEducationsWithRatings(
             [FromQuery] string? contentType,
             [FromQuery] string? search)
+{
+    try
+    {
+        var query = _context.EducationContents
+            .Include(c => c.Progresses)
+            .Where(c => c.Status == "Aprovado");
+
+        // Filtro opcional por tipo (Artigo, Curso, Evento) 
+        if (!string.IsNullOrWhiteSpace(contentType))
+            query = query.Where(c => c.ContentType.ToLower() == contentType.ToLower());
+
+        // Filtro opcional por termo de busca 
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            try
+            var lowerSearch = search.ToLower();
+            query = query.Where(c =>
+                (c.Title ?? "").ToLower().Contains(lowerSearch) ||
+                (c.Description ?? "").ToLower().Contains(lowerSearch) ||
+                (c.Author ?? "").ToLower().Contains(lowerSearch) ||
+                (c.Tags ?? "").ToLower().Contains(lowerSearch) ||
+                (c.CourseName ?? "").ToLower().Contains(lowerSearch) ||
+                (c.EventLocation ?? "").ToLower().Contains(lowerSearch)
+            );
+        }
+
+        // Monta resposta consolidada 
+        var list = query
+            .Select(c => new
             {
-                var query = _context.EducationContents
-                    .Include(c => c.Progresses)
-                    .Where(c => c.Status == "Aprovado");
+                c.Id,
+                c.Title,
+                c.Description,
+                c.Author,
+                c.ContentType,
+                c.FileType,
+                c.Url,
+                c.FilePath,
+                c.ImageFile,
+                c.Tags,
+                c.CourseName,
+                c.EventDate,
+                c.EventLocation,
+                c.CreatedBy,
+                c.CreatedAt,
+                c.Status,
 
-                // Filtro opcional por tipo (Artigo, Curso, Evento)
-                if (!string.IsNullOrWhiteSpace(contentType))
-                    query = query.Where(c => c.ContentType.ToLower() == contentType.ToLower());
+                // Média e quantidade de avaliações 
+                AverageRating = c.Progresses
+                    .Where(p => p.Rating.HasValue)
+                    .Average(p => (double?)p.Rating) ?? 0,
 
-                // Filtro opcional por termo de busca
-                if (!string.IsNullOrWhiteSpace(search))
-                {
-                    var lowerSearch = search.ToLower();
-                    query = query.Where(c =>
-                        (c.Title ?? "").ToLower().Contains(lowerSearch) ||
-                        (c.Description ?? "").ToLower().Contains(lowerSearch) ||
-                        (c.Author ?? "").ToLower().Contains(lowerSearch) ||
-                        (c.Tags ?? "").ToLower().Contains(lowerSearch) ||
-                        (c.CourseName ?? "").ToLower().Contains(lowerSearch) ||
-                        (c.EventLocation ?? "").ToLower().Contains(lowerSearch)
-                    );
-                }
+                TotalReviews = c.Progresses
+                    .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)),
 
-                // Monta resposta consolidada
-                var list = query
-                    .Select(c => new
+                // Últimos comentários (máx. 3) 
+                LatestReviews = c.Progresses
+                    .Where(p => !string.IsNullOrEmpty(p.Comment))
+                    .OrderByDescending(p => p.LastAccess)
+                    .Take(3)
+                    .Select(p => new
                     {
-                        c.Id,
-                        c.Title,
-                        c.Description,
-                        c.Author,
-                        c.ContentType,
-                        c.FileType,
-                        c.Url,
-                        c.FilePath,
-                        c.ImageFile,
-                        c.Tags,
-                        c.CourseName,
-                        c.EventDate,
-                        c.EventLocation,
-                        c.CreatedBy,
-                        c.CreatedAt,
-                        c.Status,
-
-                        // Média e quantidade de avaliações
-                        AverageRating = c.Progresses
-                            .Where(p => p.Rating.HasValue)
-                            .Average(p => (double?)p.Rating) ?? 0,
-
-                        TotalReviews = c.Progresses
-                            .Count(p => p.Rating.HasValue || !string.IsNullOrEmpty(p.Comment)),
-
-                        // Últimos comentários (máx. 3)
-                        LatestReviews = c.Progresses
-                            .Where(p => !string.IsNullOrEmpty(p.Comment))
-                            .OrderByDescending(p => p.LastAccess)
-                            .Take(3)
-                            .Select(p => new
-                            {
-                                p.UserEmail,
-                                p.Rating,
-                                p.Comment,
-                                p.LastAccess
-                            })
-                            .ToList()
+                        p.UserEmail,
+                        p.Rating,
+                        p.Comment,
+                        p.LastAccess
                     })
-                    .OrderByDescending(c => c.CreatedAt)
-                    .ToList();
+                    .ToList()
+            })
+            .OrderByDescending(c => c.CreatedAt)
+            .ToList();
 
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo encontrado.");
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo encontrado.");
 
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        // ----------------- PROGRESS / FAVORITES / RATINGS -----------------
-        [HttpPost("MarkEducationProgress/{educationId}")]
-        public IActionResult MarkEducationProgress(
-    int educationId,
-    [FromQuery] string userEmail,
-    [FromQuery] bool isRead = false,
-    [FromQuery] double progressLevel = 0.0)
-        {
-            try
-            {
-                var progress = _context.EducationProgresses
-                    .FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail);
-
-                if (progress == null)
-                {
-                    progress = new EducationProgress
-                    {
-                        ContentId = educationId,
-                        UserEmail = userEmail,
-                        IsRead = isRead,
-                        ProgressLevel = progressLevel,
-                        LastAccess = DateTime.Now
-                    };
-                    _context.EducationProgresses.Add(progress);
-                }
-                else
-                {
-                    progress.IsRead = isRead || progressLevel >= 1.0;
-                    progress.ProgressLevel = Math.Clamp(progressLevel, 0.0, 1.0);
-                    progress.LastAccess = DateTime.Now;
-                    _context.EducationProgresses.Update(progress);
-                }
-
-                _context.SaveChanges();
-
-                return Ok(progress);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { message = ex.Message, stack = ex.ToString() });
-            }
-        }
-
-        [HttpPost("ToggleEducationFavorite/{educationId}")]
-        public IActionResult ToggleEducationFavorite(int educationId, [FromQuery] string userEmail)
-        {
-            try
-            {
-                var progress = _context.EducationProgresses.FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail);
-                if (progress == null)
-                {
-                    progress = new EducationProgress { ContentId = educationId, UserEmail = userEmail, IsFavorite = true };
-                    _context.EducationProgresses.Add(progress);
-                }
-                else
-                {
-                    progress.IsFavorite = !progress.IsFavorite;
-                    _context.EducationProgresses.Update(progress);
-                }
-                _context.SaveChanges();
-                return Ok(progress);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        [HttpPost("RateEducation/{educationId}")]
-        public IActionResult RateEducation(int educationId, [FromBody] RateRequest req)
-        {
-            try
-            {
-                if (req.Rating < 1 || req.Rating > 5)
-                    return BadRequest("Avaliação deve ser entre 1 e 5.");
-
-                var progress = _context.EducationProgresses.FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == req.UserEmail);
-                if (progress == null)
-                {
-                    progress = new EducationProgress { ContentId = educationId, UserEmail = req.UserEmail, Rating = req.Rating, Comment = req.Comment, LastAccess = DateTime.Now };
-                    _context.EducationProgresses.Add(progress);
-                }
-                else
-                {
-                    progress.Rating = req.Rating;
-                    progress.Comment = req.Comment;
-                    progress.LastAccess = DateTime.Now;
-                    _context.EducationProgresses.Update(progress);
-                }
-                _context.SaveChanges();
-                return Ok(progress);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        // ----------------- CERTIFICATES -----------------
-        [HttpPost("GenerateCertificate/{educationId}")]
-        public IActionResult GenerateCertificate(int educationId, [FromQuery] string userEmail)
-        {
-            try
-            {
-                erros.Clear();
-
-                if (string.IsNullOrWhiteSpace(userEmail))
-                    return BadRequest("O e-mail do usuário é obrigatório.");
-
-                var course = _context.EducationContents
-                    .FirstOrDefault(c => c.Id == educationId && c.ContentType == "Curso");
-
-                if (course == null)
-                    return NotFound("Curso não encontrado.");
-
-                var progress = _context.EducationProgresses
-                    .FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail && p.IsRead);
-
-                if (progress == null)
-                    return BadRequest("Usuário ainda não concluiu o curso.");
-
-                // Nome do usuário (ou e-mail)
-                var userName = _context.Users
-                    .Where(u => u.Email == userEmail)
-                    .Select(u => u.Name)
-                    .FirstOrDefault() ?? userEmail;
-
-                // Diretório e nome do arquivo
-                var certDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "certificates");
-                if (!Directory.Exists(certDir))
-                    Directory.CreateDirectory(certDir);
-
-                var fileName = $"{userEmail}_{educationId}_certificado"
-                    .Replace("@", "_")
-                    .Replace(".", "_");
-
-                if (!fileName.EndsWith(".pdf"))
-                    fileName += ".pdf";
-
-                var filePath = Path.Combine(certDir, fileName);
-
-                // Imagens e metadados
-                var logoPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logo_espectro.png");
-                var assinaturaPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "assinatura_digital.png");
-                var codigoAutenticacao = $"BE-{DateTime.Now:yyyy}-{new Random().Next(10000, 99999)}";
-                var cargaHoraria = "8 horas";
-
-                // ----- Geração do PDF -----
-                var pdfBytes = Document.Create(container =>
-                {
-                    container.Page(page =>
-                    {
-                        // A4 horizontal
-                        page.Size(842, 595);
-                        page.Margin(20); // 🔹 reduz margens
-                        page.DefaultTextStyle(x => x.FontSize(11));
-
-                        // Moldura e centralização
-                        page.Content()
-                            .Border(2)
-                            .BorderColor("#1976d2")
-                            .Padding(25)
-                            .AlignMiddle()
-                            .AlignCenter()
-                            .Column(col =>
-                            {
-                                col.Spacing(4); // 🔹 menos espaço entre blocos
-
-                                // LOGO
-                                if (System.IO.File.Exists(logoPath))
-                                {
-                                    col.Item()
-                                       .AlignCenter()
-                                       .Height(55)
-                                       .Width(160)
-                                       .Image(logoPath, ImageScaling.FitArea);
-                                }
-
-                                // TÍTULO
-                                col.Item()
-                                   .AlignCenter()
-                                   .Text("CERTIFICADO DE CONCLUSÃO")
-                                   .FontSize(22)
-                                   .Bold()
-                                   .FontColor("#1976d2")
-                                   .AlignCenter();
-
-                                // LINHA
-                                col.Item().AlignCenter().Text("Certificamos que")
-                                    .FontSize(13)
-                                    .AlignCenter();
-
-                                // NOME
-                                col.Item().AlignCenter()
-                                    .Text(userName)
-                                    .FontSize(20)
-                                    .Bold()
-                                    .FontColor("#333333")
-                                    .AlignCenter();
-
-                                // CURSO
-                                col.Item().AlignCenter()
-                                    .Text("Concluiu com êxito o curso:")
-                                    .FontSize(13)
-                                    .AlignCenter();
-
-                                col.Item().AlignCenter()
-                                    .Text(course.Title)
-                                    .FontSize(18)
-                                    .Bold()
-                                    .FontColor("#1976d2")
-                                    .AlignCenter();
-
-                                // CARGA HORÁRIA E DATA
-                                col.Item().AlignCenter()
-                                    .Text($"Duração: {cargaHoraria}  •  Conclusão: {DateTime.Now:dd/MM/yyyy}")
-                                    .FontSize(11)
-                                    .AlignCenter();
-
-                                // TEXTO INSTITUCIONAL
-                                col.Item().AlignCenter()
-                                    .Text("Este certificado reconhece o compromisso e a dedicação nos estudos, contribuindo para a promoção da inclusão e do conhecimento sobre o Transtorno do Espectro Autista.")
-                                    .FontSize(10)
-                                    .FontColor("#555555")
-                                    .AlignCenter();
-
-                                // ASSINATURA
-                                if (System.IO.File.Exists(assinaturaPath))
-                                {
-                                    col.Item()
-                                       .AlignCenter()
-                                       .Height(40)
-                                       .Width(130)
-                                       .Image(assinaturaPath, ImageScaling.FitArea);
-                                }
-
-                                col.Item().AlignCenter().Text("________________________________________")
-                                    .FontSize(11)
-                                    .AlignCenter();
-
-                                col.Item().AlignCenter().Text("Equipe BeEspectro • Certificação Digital")
-                                    .FontSize(9)
-                                    .FontColor("#1976d2")
-                                    .AlignCenter();
-
-                                col.Item().AlignCenter().Text($"Emitido em {DateTime.Now:dd/MM/yyyy HH:mm}")
-                                    .FontSize(8)
-                                    .FontColor("#888888")
-                                    .AlignCenter();
-
-                                // CÓDIGO AUTENTICAÇÃO
-                                col.Item().AlignCenter()
-                                    .Text($"Código de autenticação: {codigoAutenticacao}")
-                                    .FontSize(8)
-                                    .Italic()
-                                    .FontColor("#666666")
-                                    .AlignCenter();
-                            });
-                    });
-                }).GeneratePdf();
-
-                System.IO.File.WriteAllBytes(filePath, pdfBytes);
-
-                var url = $"/uploads/certificates/{fileName}";
-                return Ok(new { message = "Certificado gerado com sucesso!", url, codigoAutenticacao });
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        // ----------------- REJECT -----------------
-        [HttpGet("GetRejectedEducations")]
-        public IActionResult GetRejectedEducations()
-        {
-            try
-            {
-                var list = _context.EducationContents.Where(c => c.Status == "Rejeitado").ToList();
-                if (!list.Any())
-                    return NotFound("Nenhum conteúdo rejeitado encontrado.");
-                return Ok(list);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
-
-        // ----------------- CERTIFICATES LIST -----------------
-        [HttpGet("GetCertificatesByUser")]
-        public IActionResult GetCertificatesByUser([FromQuery] string userEmail)
-        {
-            try
-            {
-                erros.Clear();
-
-                if (string.IsNullOrWhiteSpace(userEmail))
-                    return BadRequest("O e-mail do usuário é obrigatório.");
-
-                var certDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "certificates");
-                if (!Directory.Exists(certDir))
-                    return Ok(new List<object>()); // sem certificados ainda
-
-                // Busca todos os arquivos do usuário
-                var searchPattern = $"{userEmail.Replace("@", "_").Replace(".", "_")}_*_certificado.pdf";
-                var files = Directory.GetFiles(certDir, searchPattern);
-
-                var certificates = files.Select(f => new
-                {
-                    FileName = Path.GetFileName(f),
-                    Url = $"/uploads/certificates/{Path.GetFileName(f)}",
-                    CreatedAt = System.IO.File.GetCreationTime(f)
-                }).OrderByDescending(c => c.CreatedAt).ToList();
-
-                if (!certificates.Any())
-                    return NotFound("Nenhum certificado encontrado para este usuário.");
-
-                return Ok(certificates);
-            }
-            catch (Exception ex)
-            {
-                erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
-                return StatusCode(500, erros);
-            }
-        }
+        return Ok(list);
     }
-
-    // DTOs
-    public class RateRequest
+    catch (Exception ex)
     {
-        public string UserEmail { get; set; } = "";
-        public int Rating { get; set; }
-        public string? Comment { get; set; }
-    }
-
-    public class RejectRequest
-    {
-        public string Moderator { get; set; } = "";
-        public string Reason { get; set; } = "";
-    }
-    public class EducationContentDto
-    {
-        public string Title { get; set; } = "";
-        public string Description { get; set; } = "";
-        public string Author { get; set; } = "";
-        public string CreatedBy { get; set; } = "";
-        public string ContentType { get; set; } = "Artigo";
-        public string FileType { get; set; } = "";
-
-        // Conteúdo
-        public string? TextContent { get; set; }
-        public string? Url { get; set; }
-        public string? Tags { get; set; }
-
-        // Cursos/Eventos
-        public string? CourseName { get; set; }
-        public int? ModuleOrder { get; set; }
-        public DateTime? EventDate { get; set; }
-        public TimeSpan? EventTime { get; set; }
-        public string? EventLocation { get; set; }
-
-        // Uploads opcionais
-        public IFormFile? File { get; set; }   // Arquivo (pdf, doc, etc.)
-        public IFormFile? Image { get; set; }  // Imagem (png, jpg, etc.)
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
     }
 }
+
+// ----------------- PROGRESS / FAVORITES / RATINGS ----------------- 
+[HttpPost("MarkEducationProgress/{educationId}")]
+public IActionResult MarkEducationProgress(
+int educationId,
+[FromQuery] string userEmail,
+[FromQuery] bool isRead = false,
+[FromQuery] double progressLevel = 0.0)
+{
+    try
+    {
+        var progress = _context.EducationProgresses
+            .FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail);
+
+        if (progress == null)
+        {
+            progress = new EducationProgress
+            {
+                ContentId = educationId,
+                UserEmail = userEmail,
+                IsRead = isRead,
+                ProgressLevel = progressLevel,
+                LastAccess = DateTime.Now
+            };
+            _context.EducationProgresses.Add(progress);
+        }
+        else
+        {
+            progress.IsRead = isRead || progressLevel >= 1.0;
+            progress.ProgressLevel = Math.Clamp(progressLevel, 0.0, 1.0);
+            progress.LastAccess = DateTime.Now;
+            _context.EducationProgresses.Update(progress);
+        }
+
+        _context.SaveChanges();
+
+        return Ok(progress);
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new { message = ex.Message, stack = ex.ToString() });
+    }
+}
+
+[HttpPost("ToggleEducationFavorite/{educationId}")]
+public IActionResult ToggleEducationFavorite(int educationId, [FromQuery] string userEmail)
+{
+    try
+    {
+        var progress = _context.EducationProgresses.FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail);
+        if (progress == null)
+        {
+            progress = new EducationProgress { ContentId = educationId, UserEmail = userEmail, IsFavorite = true };
+            _context.EducationProgresses.Add(progress);
+        }
+        else
+        {
+            progress.IsFavorite = !progress.IsFavorite;
+            _context.EducationProgresses.Update(progress);
+        }
+        _context.SaveChanges();
+        return Ok(progress);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+[HttpPost("RateEducation/{educationId}")]
+public IActionResult RateEducation(int educationId, [FromBody] RateRequest req)
+{
+    try
+    {
+        if (req.Rating < 1 || req.Rating > 5)
+            return BadRequest("Avaliação deve ser entre 1 e 5.");
+
+        var progress = _context.EducationProgresses.FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == req.UserEmail);
+        if (progress == null)
+        {
+            progress = new EducationProgress
+            {
+                ContentId = educationId,
+                UserEmail = req.UserEmail,
+                Rating = req.Rating,
+                Comment = req.Comment,
+                LastAccess =
+DateTime.Now
+            };
+            _context.EducationProgresses.Add(progress);
+        }
+        else
+        {
+            progress.Rating = req.Rating;
+            progress.Comment = req.Comment;
+            progress.LastAccess = DateTime.Now;
+            _context.EducationProgresses.Update(progress);
+        }
+        _context.SaveChanges();
+        return Ok(progress);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+// ----------------- CERTIFICATES ----------------- 
+[HttpPost("GenerateCertificate/{educationId}")]
+public IActionResult GenerateCertificate(int educationId, [FromQuery] string userEmail)
+{
+    try
+    {
+        erros.Clear();
+
+        if (string.IsNullOrWhiteSpace(userEmail))
+            return BadRequest("O e-mail do usuário é obrigatório.");
+
+        var course = _context.EducationContents
+            .FirstOrDefault(c => c.Id == educationId && c.ContentType == "Curso");
+
+        if (course == null)
+            return NotFound("Curso não encontrado.");
+
+        var progress = _context.EducationProgresses
+            .FirstOrDefault(p => p.ContentId == educationId && p.UserEmail == userEmail && p.IsRead);
+
+        if (progress == null)
+            return BadRequest("Usuário ainda não concluiu o curso.");
+
+        // Nome do usuário (ou e-mail) 
+        var userName = _context.Users
+            .Where(u => u.Email == userEmail)
+            .Select(u => u.Name)
+            .FirstOrDefault() ?? userEmail;
+
+        // Diretório e nome do arquivo 
+        var certDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "certificates");
+        if (!Directory.Exists(certDir))
+            Directory.CreateDirectory(certDir);
+
+        var fileName = $"{userEmail}_{educationId}_certificado"
+            .Replace("@", "_")
+            .Replace(".", "_");
+
+        if (!fileName.EndsWith(".pdf"))
+            fileName += ".pdf";
+
+        var filePath = Path.Combine(certDir, fileName);
+
+        // Imagens e metadados 
+        var logoPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "logo_espectro.png");
+        var assinaturaPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "assinatura_digital.png");
+        var codigoAutenticacao = $"BE-{DateTime.Now:yyyy}-{new Random().Next(10000, 99999)}";
+        var cargaHoraria = "8 horas";
+
+        // ----- Geração do PDF ----- 
+        var pdfBytes = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                // A4 horizontal 
+                page.Size(842, 595);
+                page.Margin(20); //  reduz margens
+                        page.DefaultTextStyle(x => x.FontSize(11));
+
+                // Moldura e centralização 
+                page.Content()
+                    .Border(2)
+                    .BorderColor("#1976d2")
+                    .Padding(25)
+                    .AlignMiddle()
+                    .AlignCenter()
+                    .Column(col =>
+                    {
+                        col.Spacing(4); //  menos espaço entre blocos
+
+                                // LOGO 
+                        if (System.IO.File.Exists(logoPath))
+                        {
+                            col.Item()
+                               .AlignCenter()
+                               .Height(55)
+                               .Width(160)
+                               .Image(logoPath, ImageScaling.FitArea);
+                        }
+
+                        // TÍTULO 
+                        col.Item()
+                           .AlignCenter()
+                           .Text("CERTIFICADO DE CONCLUSÃO")
+                           .FontSize(22)
+                           .Bold()
+                           .FontColor("#1976d2")
+                           .AlignCenter();
+
+                        // LINHA 
+                        col.Item().AlignCenter().Text("Certificamos que")
+                            .FontSize(13)
+                            .AlignCenter();
+
+                        // NOME 
+                        col.Item().AlignCenter()
+                            .Text(userName)
+                            .FontSize(20)
+                            .Bold()
+                            .FontColor("#333333")
+                            .AlignCenter();
+
+                        // CURSO 
+                        col.Item().AlignCenter()
+                            .Text("Concluiu com êxito o curso:")
+                            .FontSize(13)
+                            .AlignCenter();
+
+                        col.Item().AlignCenter()
+                            .Text(course.Title)
+                            .FontSize(18)
+                            .Bold()
+                            .FontColor("#1976d2")
+                            .AlignCenter();
+
+                        // CARGA HORÁRIA E DATA 
+                        col.Item().AlignCenter()
+                            .Text($"Duração: {cargaHoraria}  •  Conclusão: {DateTime.Now:dd/MM/yyyy}")
+                            .FontSize(11)
+                            .AlignCenter();
+
+                        // TEXTO INSTITUCIONAL 
+                        col.Item().AlignCenter()
+                            .Text("Este certificado reconhece o compromisso e a dedicação nos estudos, contribuindo para a promoção da inclusão e do conhecimento sobre o Transtorno do Espectro Autista.") 
+                            .FontSize(10)
+                            .FontColor("#555555")
+                            .AlignCenter();
+
+                        // ASSINATURA 
+                        if (System.IO.File.Exists(assinaturaPath))
+                        {
+                            col.Item()
+                               .AlignCenter()
+                               .Height(40)
+                               .Width(130)
+                               .Image(assinaturaPath, ImageScaling.FitArea);
+                        }
+
+                        col.Item().AlignCenter().Text("________________________________________")
+                            .FontSize(11)
+                            .AlignCenter();
+
+                        col.Item().AlignCenter().Text("Equipe BeEspectro • Certificação Digital")
+                            .FontSize(9)
+                            .FontColor("#1976d2")
+                            .AlignCenter();
+
+                        col.Item().AlignCenter().Text($"Emitido em {DateTime.Now:dd/MM/yyyy HH:mm}")
+                            .FontSize(8)
+                            .FontColor("#888888")
+                            .AlignCenter();
+
+                        // CÓDIGO AUTENTICAÇÃO 
+                        col.Item().AlignCenter()
+                            .Text($"Código de autenticação: {codigoAutenticacao}")
+                            .FontSize(8)
+                            .Italic()
+                            .FontColor("#666666")
+                            .AlignCenter();
+                    });
+            });
+        }).GeneratePdf();
+
+        System.IO.File.WriteAllBytes(filePath, pdfBytes);
+
+        var url = $"/uploads/certificates/{fileName}";
+        return Ok(new { message = "Certificado gerado com sucesso!", url, codigoAutenticacao });
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+// ----------------- REJECT ----------------- 
+[HttpGet("GetRejectedEducations")]
+public IActionResult GetRejectedEducations()
+{
+    try
+    {
+        var list = _context.EducationContents.Where(c => c.Status == "Rejeitado").ToList();
+        if (!list.Any())
+            return NotFound("Nenhum conteúdo rejeitado encontrado.");
+        return Ok(list);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+}
+
+// ----------------- CERTIFICATES LIST ----------------- 
+[HttpGet("GetCertificatesByUser")]
+public IActionResult GetCertificatesByUser([FromQuery] string userEmail)
+{
+    try
+    {
+        erros.Clear();
+
+        if (string.IsNullOrWhiteSpace(userEmail))
+            return BadRequest("O e-mail do usuário é obrigatório.");
+
+        var certDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "certificates");
+        if (!Directory.Exists(certDir))
+            return Ok(new List<object>()); // sem certificados ainda 
+
+        // Busca todos os arquivos do usuário 
+        var searchPattern = $"{userEmail.Replace("@", "_").Replace(".", "_")}_*_certificado.pdf";
+        var files = Directory.GetFiles(certDir, searchPattern);
+
+        var certificates = files.Select(f => new
+        {
+            FileName = Path.GetFileName(f),
+            Url = $"/uploads/certificates/{Path.GetFileName(f)}",
+            CreatedAt = System.IO.File.GetCreationTime(f)
+        }).OrderByDescending(c => c.CreatedAt).ToList();
+
+        if (!certificates.Any())
+            return NotFound("Nenhum certificado encontrado para este usuário.");
+
+        return Ok(certificates);
+    }
+    catch (Exception ex)
+    {
+        erros.Add(new ClassBeEspectro.Erro(500, ex.Message, ex.ToString(), ""));
+        return StatusCode(500, erros);
+    }
+} 
+    } 
+ 
+    // DTOs 
+    public class RateRequest
+{
+    public string UserEmail { get; set; } = "";
+    public int Rating { get; set; }
+    public string? Comment { get; set; }
+}
+
+public class RejectRequest
+{
+    public string Moderator { get; set; } = "";
+    public string Reason { get; set; } = "";
+}
+public class EducationContentDto
+{
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Author { get; set; } = "";
+    public string CreatedBy { get; set; } = "";
+    public string ContentType { get; set; } = "Artigo";
+    public string FileType { get; set; } = "";
+
+    // Conteúdo 
+    public string? TextContent { get; set; }
+    public string? Url { get; set; }
+    public string? Tags { get; set; }
+
+    // Cursos/Eventos 
+    public string? CourseName { get; set; }
+    public int? ModuleOrder { get; set; }
+    public DateTime? EventDate { get; set; }
+    public TimeSpan? EventTime { get; set; }
+    public string? EventLocation { get; set; }
+
+    // Uploads opcionais 
+    public IFormFile? File { get; set; }   // Arquivo (pdf, doc, etc.) 
+    public IFormFile? Image { get; set; }  // Imagem (png, jpg, etc.) 
+} 
+} 

@@ -17,7 +17,7 @@ namespace BeEspectro.Api.Controllers
 
         public ForumController(AppDbContext db) => _db = db;
 
-        // ================= Helpers ================= 
+        // ================= Helpers =================
         private string? GetCurrentEmail()
         {
             var email = User?.FindFirstValue(ClaimTypes.Email);
@@ -47,7 +47,7 @@ namespace BeEspectro.Api.Controllers
             return !string.IsNullOrWhiteSpace(email) && devAdmins.Contains(email);
         }
 
-        // ================= Categories ================= 
+        // ================= Categories =================
 
         [HttpGet("categories")]
         public async Task<IActionResult> GetCategories()
@@ -150,7 +150,7 @@ namespace BeEspectro.Api.Controllers
             return Ok(new { deleted = id });
         }
 
-        // ================= Threads ================= 
+        // ================= Threads =================
 
         [HttpGet("threads")]
         public async Task<IActionResult> GetThreads(
@@ -288,7 +288,74 @@ namespace BeEspectro.Api.Controllers
             return Ok(new { subscribed = false });
         }
 
-        // ================= Posts ================= 
+        [HttpPost("threads/{threadId:int}/visit")]
+        [Authorize]
+        public async Task<IActionResult> MarkVisited([FromRoute] int threadId)
+        {
+            var email = GetCurrentEmail();
+            if (email is null) return Unauthorized();
+
+            var exists = await _db.ForumThreads.AnyAsync(t => t.Id == threadId && !t.IsDeleted);
+            if (!exists) return NotFound();
+
+            var now = DateTime.UtcNow;
+
+            var visit = await _db.ThreadVisits
+                .FirstOrDefaultAsync(v => v.ThreadId == threadId && v.UserEmail == email);
+
+            if (visit is null)
+                _db.ThreadVisits.Add(new ThreadVisit { ThreadId = threadId, UserEmail = email, LastSeenAt = now });
+            else
+                visit.LastSeenAt = now;
+
+            await _db.SaveChangesAsync();
+            return Ok(new { visited = true, at = now });
+        }
+
+        // Marca como lido tudo que está nas notificações do usuário
+        [HttpPost("notifications/mark-all")]
+        [Authorize]
+        public async Task<IActionResult> MarkAllNotifications()
+        {
+            var email = GetCurrentEmail();
+            if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
+
+            var since = DateTime.UtcNow.AddDays(-7);
+
+            // threads que aparecem nas notificações
+            var notifThreadIds = await (
+                from t in _db.ForumThreads
+                join p in _db.ForumPosts on t.Id equals p.ThreadId
+                where !t.IsDeleted &&
+                      (_db.ThreadSubscriptions.Any(s => s.ThreadId == t.Id && s.UserEmail == email && p.CreatedAt >= since)
+                       || t.AuthorEmail == email
+                       || p.AuthorEmail == email)
+                select t.Id
+            ).Distinct().ToListAsync();
+
+            if (notifThreadIds.Count == 0) return Ok(new { updated = 0 });
+
+            var now = DateTime.UtcNow;
+
+            var visits = await _db.ThreadVisits
+                .Where(v => v.UserEmail == email && notifThreadIds.Contains(v.ThreadId))
+                .ToListAsync();
+
+            var setIds = notifThreadIds.ToHashSet();
+            foreach (var v in visits)
+            {
+                v.LastSeenAt = now;
+                setIds.Remove(v.ThreadId);
+            }
+            // cria para os que não tinham
+            foreach (var id in setIds)
+                _db.ThreadVisits.Add(new ThreadVisit { ThreadId = id, UserEmail = email, LastSeenAt = now });
+
+            var changed = await _db.SaveChangesAsync();
+            return Ok(new { updated = changed, at = now });
+        }
+
+        // ================= Posts =================
 
         [HttpGet("threads/{threadId}/posts")]
         public async Task<IActionResult> GetPosts(
@@ -323,7 +390,7 @@ namespace BeEspectro.Api.Controllers
                     CreatedAt = p.CreatedAt,
                     EditedAt = p.EditedAt,
                     Likes = p.Reactions.Count(r => r.Type == "like"),
-                    Reactions = new Dictionary<string, int>(), // será preenchido após o SELECT 
+                    Reactions = new Dictionary<string, int>(), // será preenchido após o SELECT
                     Attachments = p.Attachments.Select(a => new AttachmentVm
                     {
                         Id = a.Id,
@@ -337,7 +404,7 @@ namespace BeEspectro.Api.Controllers
                 .Take(size)
                 .ToListAsync();
 
-            // Agrega reações por post (todas as chaves) 
+            // Agrega reações por post (todas as chaves)
             var postIds = items.Select(i => i.Id).ToList();
 
             var totals = await _db.PostReactions
@@ -408,7 +475,24 @@ namespace BeEspectro.Api.Controllers
             return Ok(vm);
         }
 
-        // ===== Reações ===== 
+        [HttpGet("threads/{threadId}/subscription")]
+        [Authorize]
+        public async Task<IActionResult> IsSubscribed([FromRoute] int threadId)
+        {
+            var email = GetCurrentEmail();
+            if (email is null) return Unauthorized();
+
+            var threadExists = await _db.ForumThreads
+                .AnyAsync(t => t.Id == threadId && !t.IsDeleted);
+            if (!threadExists) return NotFound("Tópico não encontrado.");
+
+            var subscribed = await _db.ThreadSubscriptions
+                .AnyAsync(s => s.ThreadId == threadId && s.UserEmail == email);
+
+            return Ok(new { subscribed });
+        }
+
+        // ===== Reações =====
 
         [HttpPost("posts/{postId}/react/{type}")]
         [Authorize]
@@ -455,11 +539,11 @@ namespace BeEspectro.Api.Controllers
             return Ok(dict);
         }
 
-        [HttpPost("posts/{postId}/like")] // retrocompatível 
+        [HttpPost("posts/{postId}/like")] // retrocompatível
         [Authorize]
         public Task<IActionResult> ToggleLike([FromRoute] int postId) => React(postId, "like");
 
-        // ================= Denúncia & Ocultação ================= 
+        // ================= Denúncia & Ocultação =================
 
         [HttpPost("posts/{postId}/report")]
         [Authorize]
@@ -522,7 +606,7 @@ namespace BeEspectro.Api.Controllers
             return Ok();
         }
 
-        // ================= Relatórios de Denúncia (Admin) ================= 
+        // ================= Relatórios de Denúncia (Admin) =================
 
         [HttpGet("reports")]
         [Authorize]
@@ -563,7 +647,7 @@ namespace BeEspectro.Api.Controllers
             return Ok(list);
         }
 
-        // ================= Moderação (POST/PUT/GET/DELETE) ================= 
+        // ================= Moderação (POST/PUT/GET/DELETE) =================
 
         [HttpPost("posts/{postId}/report/resolve")]
         [Authorize]
@@ -616,8 +700,7 @@ namespace BeEspectro.Api.Controllers
 
         [HttpPut("moderation/actions/{postId:int}")]
         [Authorize]
-        public async Task<IActionResult> UpdateLastModerationAction([FromRoute] int postId, [FromBody]
-UpdateModerationActionDto body)
+        public async Task<IActionResult> UpdateLastModerationAction([FromRoute] int postId, [FromBody] UpdateModerationActionDto body)
         {
             if (!IsAdminRequest()) return Forbid();
 
@@ -739,7 +822,137 @@ UpdateModerationActionDto body)
             return Ok(list);
         }
 
-        // ================= Upload de Anexos ================= 
+        // ================= Notificação =================
+        public record NotificationDto(
+            int ThreadId,
+            string ThreadTitle,
+            int CategoryId,
+            DateTime LastActivityAt,
+            string LastPostPreview,
+            int RecentPostsCount
+        );
+
+        [HttpGet("notifications")]
+        public async Task<ActionResult<IEnumerable<NotificationDto>>> GetNotifications([FromQuery] int limit = 20)
+        {
+            var email = GetCurrentEmail();
+            if (string.IsNullOrWhiteSpace(email)) return Unauthorized("Email não identificado.");
+            if (limit <= 0) limit = 20;
+
+            var since = DateTime.UtcNow.AddDays(-7);
+
+            // 1) Agrega por tópico (traduzível pelo EF)
+            var aggregated = await (
+                from t in _db.ForumThreads.AsNoTracking()
+                join p in _db.ForumPosts.AsNoTracking() on t.Id equals p.ThreadId
+                where !t.IsDeleted &&
+                      (
+                        _db.ThreadSubscriptions.Any(s => s.ThreadId == t.Id && s.UserEmail == email && p.CreatedAt >= since)
+                        || t.AuthorEmail == email
+                        || p.AuthorEmail == email
+                      )
+                group p by new { t.Id, t.Title, t.CategoryId } into g
+                select new
+                {
+                    ThreadId = g.Key.Id,
+                    ThreadTitle = g.Key.Title,
+                    CategoryId = g.Key.CategoryId,
+                    LastActivityAt = g.Max(x => x.CreatedAt),
+                    RecentPosts = g.Count(x => x.CreatedAt >= since)
+                }
+            )
+            .OrderByDescending(x => x.LastActivityAt)
+            .Take(limit)
+            .ToListAsync();
+
+            if (aggregated.Count == 0)
+                return Ok(Array.Empty<NotificationDto>());
+
+            var threadIds = aggregated.Select(a => a.ThreadId).ToList();
+
+            // 2) Visitas do usuário (LastSeenAt) – em memória
+            var visits = await _db.ThreadVisits.AsNoTracking()
+                .Where(v => v.UserEmail == email && threadIds.Contains(v.ThreadId))
+                .ToListAsync();
+            var lastSeenByThread = visits.ToDictionary(v => v.ThreadId, v => v.LastSeenAt);
+
+            // 3) Último post por thread para preview
+            var lastPosts = await _db.ForumPosts.AsNoTracking()
+                .Where(p => threadIds.Contains(p.ThreadId))
+                .GroupBy(p => p.ThreadId)
+                .Select(g => g.OrderByDescending(p => p.CreatedAt)
+                              .Select(p => new { p.ThreadId, p.Content })
+                              .FirstOrDefault()!)
+                .ToListAsync();
+            var previewByThread = lastPosts.Where(x => x != null)
+                                           .ToDictionary(x => x.ThreadId, x => x.Content);
+
+            static string Preview(string? raw, int max = 120)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+                var noHtml = Regex.Replace(raw, "<.*?>", string.Empty).Replace("&nbsp;", " ").Trim();
+                return noHtml.Length <= max ? noHtml : noHtml[..max] + "...";
+            }
+
+            // 4) Monta DTO, zerando a contagem se já visto
+            var result = aggregated.Select(x =>
+            {
+                var recent = x.RecentPosts;
+                if (lastSeenByThread.TryGetValue(x.ThreadId, out var seenAt))
+                {
+                    if (x.LastActivityAt <= seenAt) recent = 0;
+                }
+
+                return new NotificationDto(
+                    x.ThreadId,
+                    x.ThreadTitle ?? "Tópico",
+                    x.CategoryId,
+                    DateTime.SpecifyKind(x.LastActivityAt, DateTimeKind.Utc),
+                    Preview(previewByThread.GetValueOrDefault(x.ThreadId)),
+                    recent
+                );
+            })
+            .ToList();
+
+            return Ok(result);
+        }
+
+        [HttpPost("notifications/mark-all-seen")]
+        [Authorize]
+        public async Task<IActionResult> MarkAllSeen()
+        {
+            var email = GetCurrentEmail();
+            if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
+
+            var now = DateTime.UtcNow;
+
+            // Pega todos os tópicos relevantes (assinados ou onde o usuário interagiu)
+            var threadIds = await (
+                from t in _db.ForumThreads.AsNoTracking()
+                join p in _db.ForumPosts.AsNoTracking() on t.Id equals p.ThreadId
+                join sub in _db.ThreadSubscriptions.AsNoTracking().Where(x => x.UserEmail == email)
+                    on t.Id equals sub.ThreadId into subs
+                from subOpt in subs.DefaultIfEmpty()
+                where !t.IsDeleted && (subOpt != null || t.AuthorEmail == email || p.AuthorEmail == email)
+                select t.Id
+            ).Distinct().ToListAsync();
+
+            // Upsert em massa
+            var visits = await _db.ThreadVisits
+                .Where(v => v.UserEmail == email && threadIds.Contains(v.ThreadId))
+                .ToListAsync();
+
+            var set = threadIds.ToHashSet();
+            foreach (var v in visits) { v.LastSeenAt = now; set.Remove(v.ThreadId); }
+
+            foreach (var newId in set)
+                _db.ThreadVisits.Add(new ThreadVisit { ThreadId = newId, UserEmail = email, LastSeenAt = now });
+
+            await _db.SaveChangesAsync();
+            return Ok(new { done = true, updated = visits.Count, created = set.Count });
+        }
+
+        // ================= Upload de Anexos =================
 
         [HttpPost("posts/{postId}/attachments")]
         [Authorize]

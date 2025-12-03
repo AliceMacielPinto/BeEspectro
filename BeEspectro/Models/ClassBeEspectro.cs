@@ -33,6 +33,8 @@ namespace BeEspectro.Models
             public int TypeOfUser { get; set; }
             public int AuthorizesDataSharing { get; set; }
             public string Specialty { get; set; }
+            public string Color {  get; set; }
+            public string ModulesEnabled { get; set; }
             public DateTime? AuthotizationDate { get; set; }
             public DateTime? DateCreation { get; set; }
             public User()
@@ -52,6 +54,8 @@ namespace BeEspectro.Models
                 TypeOfUser = 0;
                 AuthorizesDataSharing = 0;
                 Specialty = "";
+                Color = "";
+                ModulesEnabled = "";
                 AuthotizationDate = null;
                 DateCreation = null;
             }
@@ -87,6 +91,8 @@ namespace BeEspectro.Models
             public string Name { get; set; }
             public string NickName { get; set; }
             public string Photo { get; set; }
+            [MaxLength(40)]
+            public string? Phone { get; set; }
             public DateTime? DateCreation { get; set; }
             public MyCircle()
             {
@@ -96,6 +102,7 @@ namespace BeEspectro.Models
                 Email = "";
                 Photo = "";
                 NickName = "";
+                Phone = "";
                 DateCreation = null;
             }
         }
@@ -412,6 +419,7 @@ namespace BeEspectro.Models
             public int Rating { get; set; }
 
             public string? Comment { get; set; }
+            public string? NameReview {  get; set; }
 
             public DateTime DateCreated { get; set; } = DateTime.Now;
         }
@@ -1103,290 +1111,427 @@ namespace BeEspectro.Models
         public string Text { get; set; }
     }
 
-    // ========================= FÓRUM ========================= 
- 
-    public class ForumCategory 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty; 
-        [MaxLength(200)] public string? Description { get; set; } 
-        [MaxLength(100)] public string Slug { get; set; } = string.Empty; 
- 
-        public bool IsPrivate { get; set; } = false; 
-        public string CreatedBy { get; set; } = string.Empty; 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-        public bool IsDeleted { get; set; } = false; 
- 
-        public ICollection<ForumThread> Threads { get; set; } = new List<ForumThread>(); 
-    } 
- 
-    public class ForumThread 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int CategoryId { get; set; } 
-        public ForumCategory? Category { get; set; } 
- 
-        [Required, MaxLength(200)] public string Title { get; set; } = string.Empty; 
-        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty; 
- 
-        public bool IsLocked { get; set; } = false; 
-        public bool IsPinned { get; set; } = false; 
-        public int Views { get; set; } = 0; 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-        public DateTime? UpdatedAt { get; set; } 
-        public bool IsDeleted { get; set; } = false; 
- 
-        public ICollection<ForumPost> Posts { get; set; } = new List<ForumPost>(); 
-        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>(); 
-        public ICollection<ThreadSubscription> Subscriptions { get; set; } = new List<ThreadSubscription>(); 
-    } 
- 
-    public class ForumPost 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int ThreadId { get; set; } 
-        public ForumThread? Thread { get; set; } 
- 
-        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty; 
-        [Required, MaxLength(3000)] public string Content { get; set; } = string.Empty; 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-        public DateTime? EditedAt { get; set; } 
-        public bool IsDeleted { get; set; } = false; 
- 
-        // Denúncias 
-        public int ReportsCount { get; set; } = 0; 
-        public bool IsHidden { get; set; } = false; 
-        public DateTime? HiddenAt { get; set; } 
- 
-        // Remoção/moderação 
-        [MaxLength(120)] public string? DeletedBy { get; set; } 
-        public DateTime? DeletedAt { get; set; } 
- 
-        public ICollection<ForumAttachment> Attachments { get; set; } = new List<ForumAttachment>(); 
-        public ICollection<PostReaction> Reactions { get; set; } = new List<PostReaction>(); 
-    } 
- 
-    public class ForumAttachment 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int PostId { get; set; } 
-        public ForumPost? Post { get; set; } 
- 
-        [MaxLength(255)] public string FileName { get; set; } = string.Empty; 
-        [MaxLength(255)] public string FilePath { get; set; } = string.Empty; 
-        [MaxLength(80)] public string MimeType { get; set; } = string.Empty; 
- 
-        public long SizeBytes { get; set; } 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-    } 
- 
-    public class ForumTag 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty; 
-        [Required, MaxLength(100)] public string Slug { get; set; } = string.Empty; 
- 
-        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>(); 
-    } 
- 
-    public class ThreadTag 
-    { 
-        public int ThreadId { get; set; } 
-        public ForumThread? Thread { get; set; } 
- 
-        public int TagId { get; set; } 
-        public ForumTag? Tag { get; set; } 
-    } 
- 
-    public class PostReaction 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int PostId { get; set; } 
-        public ForumPost? Post { get; set; } 
- 
-        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty; 
- 
-        // tipos: like, smile, heart, joy, wow, love... 
-        [MaxLength(20)] public string Type { get; set; } = "like"; 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-    } 
- 
-    public class ThreadSubscription 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int ThreadId { get; set; } 
-        public ForumThread? Thread { get; set; } 
- 
-        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty; 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-    } 
- 
-    public class PostReport 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int PostId { get; set; } 
-        public ForumPost? Post { get; set; } 
- 
-        [Required, MaxLength(120)] public string ReporterEmail { get; set; } = string.Empty; 
-        [MaxLength(300)] public string Reason { get; set; } = "inadequado"; 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-    } 
- 
-    public class PostModerationAction 
-    { 
-        [Key] public int Id { get; set; } 
- 
-        [Required] public int PostId { get; set; } 
-        public ForumPost? Post { get; set; } 
- 
-        // "keep" | "remove" 
-        [Required, MaxLength(10)] public string Decision { get; set; } = "keep"; 
-        [Required, MaxLength(120)] public string ModeratorEmail { get; set; } = string.Empty; 
-        [MaxLength(300)] public string? Note { get; set; } 
- 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
-    } 
- 
-    // ========================= DTOs / VMs ========================= 
- 
-    // Categorias 
-    public sealed class CategoryCreateDto 
-    { 
-        public string Name { get; set; } = string.Empty; 
-        public string? Description { get; set; } 
-        public bool IsPrivate { get; set; } = false; 
-    } 
- 
-    public sealed class CategoryVm 
-    { 
-        public int Id { get; set; } 
-        public string Slug { get; set; } = string.Empty; 
-        public string Name { get; set; } = string.Empty; 
-        public string? Description { get; set; } 
-        public int ThreadsCount { get; set; } 
-        public bool IsPrivate { get; set; } 
-    } 
- 
-    // Threads 
-    public sealed class ThreadCreateDto 
-    { 
-        public int CategoryId { get; set; } 
-        public string Title { get; set; } = string.Empty; 
-        public string? FirstPostContent { get; set; } 
-        public List<string>? Tags { get; set; } 
-    } 
- 
-    public sealed class ThreadVm 
-    { 
-        public int Id { get; set; } 
-        public int CategoryId { get; set; } 
-        public string Title { get; set; } = string.Empty; 
-        public string AuthorEmail { get; set; } = string.Empty; 
-        public bool IsLocked { get; set; } 
-        public bool IsPinned { get; set; } 
-        public int Views { get; set; } 
-        public DateTime CreatedAt { get; set; } 
-        public IEnumerable<string> Tags { get; set; } = Array.Empty<string>(); 
-    } 
- 
-    // Posts 
-    public sealed class PostCreateDto 
-    { 
-        public int ThreadId { get; set; } 
-        public string Content { get; set; } = string.Empty; 
-    } 
- 
-    public sealed class AttachmentVm 
-    { 
-        public int Id { get; set; } 
-        public string FileName { get; set; } = string.Empty; 
-        public string FilePath { get; set; } = string.Empty; 
-        public string MimeType { get; set; } = "application/octet-stream"; 
-        public long SizeBytes { get; set; } 
-    } 
- 
-    // PostVm com dicionário de reações 
-    public sealed class PostVm 
-    { 
-        public int Id { get; set; } 
-        public int ThreadId { get; set; } 
-        public string AuthorEmail { get; set; } = string.Empty; 
-        public string AuthorName { get; set; } = string.Empty; 
-        public string? AuthorPhotoUrl { get; set; } 
-        public string Content { get; set; } = string.Empty; 
-        public DateTime CreatedAt { get; set; } 
-        public DateTime? EditedAt { get; set; } 
-        public int Likes { get; set; } 
-        public Dictionary<string, int> Reactions { get; set; } = new(); 
-        public IEnumerable<AttachmentVm> Attachments { get; set; } = Array.Empty<AttachmentVm>(); 
-    } 
- 
-    // Denúncia / Moderação 
-    public sealed class PostReportDto 
-    { 
-        public string Reason { get; set; } = "inadequado"; 
-        public string? Details { get; set; } 
-    } 
- 
-    public sealed class ResolveReportDto 
-    { 
-        public string? Decision { get; set; } // "keep" | "remove" 
-        public string? Moderator { get; set; } 
-        public string? Note { get; set; } 
-    } 
- 
-    public sealed class UpdateModerationActionDto 
-    { 
-        public string Decision { get; set; } = "keep"; 
-        public string? Note { get; set; } 
-    } 
- 
-    public sealed class ModeratedPostVm 
-    { 
-        public int Id { get; set; } 
-        public int ThreadId { get; set; } 
-        public string ThreadTitle { get; set; } = string.Empty; 
-        public string AuthorEmail { get; set; } = string.Empty; 
-        public string Content { get; set; } = string.Empty; 
- 
-        public string Decision { get; set; } = "keep"; 
-        public string? Moderator { get; set; } 
-        public string? Note { get; set; } 
-        public DateTime CreatedAt { get; set; } 
- 
-        public int ReportsCount { get; set; } 
-        public bool IsHidden { get; set; } 
-        public DateTime? ReportedAt { get; set; } 
-    } 
- 
-    // ========================= Paginação ========================= 
-    public sealed class PagedResult<T> 
-    { 
-        public IEnumerable<T> Items { get; } 
-        public int Total { get; } 
-        public int Page { get; } 
-        public int PageSize { get; } 
- 
-        public PagedResult(IEnumerable<T> items, int total, int page, int pageSize) 
-        { 
-            Items = items; 
-            Total = total; 
-            Page = page; 
-            PageSize = pageSize; 
-        } 
- 
-    } 
+    // ========================= FÓRUM =========================
+
+    public class ForumCategory
+    {
+        [Key] public int Id { get; set; }
+
+        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty;
+        [MaxLength(200)] public string? Description { get; set; }
+        [MaxLength(100)] public string Slug { get; set; } = string.Empty;
+
+        public bool IsPrivate { get; set; } = false;
+        public string CreatedBy { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public bool IsDeleted { get; set; } = false;
+
+        public ICollection<ForumThread> Threads { get; set; } = new List<ForumThread>();
+    }
+
+    public class ForumThread
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int CategoryId { get; set; }
+        public ForumCategory? Category { get; set; }
+
+        [Required, MaxLength(200)] public string Title { get; set; } = string.Empty;
+        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty;
+
+        public bool IsLocked { get; set; } = false;
+        public bool IsPinned { get; set; } = false;
+        public int Views { get; set; } = 0;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; set; }
+        public bool IsDeleted { get; set; } = false;
+
+        public ICollection<ForumPost> Posts { get; set; } = new List<ForumPost>();
+        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>();
+        public ICollection<ThreadSubscription> Subscriptions { get; set; } = new List<ThreadSubscription>();
+    }
+
+    public class ForumPost
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int ThreadId { get; set; }
+        public ForumThread? Thread { get; set; }
+
+        [Required, MaxLength(120)] public string AuthorEmail { get; set; } = string.Empty;
+        [Required, MaxLength(3000)] public string Content { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? EditedAt { get; set; }
+        public bool IsDeleted { get; set; } = false;
+
+        // Denúncias
+        public int ReportsCount { get; set; } = 0;
+        public bool IsHidden { get; set; } = false;
+        public DateTime? HiddenAt { get; set; }
+
+        // Remoção/moderação
+        [MaxLength(120)] public string? DeletedBy { get; set; }
+        public DateTime? DeletedAt { get; set; }
+
+        public ICollection<ForumAttachment> Attachments { get; set; } = new List<ForumAttachment>();
+        public ICollection<PostReaction> Reactions { get; set; } = new List<PostReaction>();
+    }
+
+    public class ForumAttachment
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int PostId { get; set; }
+        public ForumPost? Post { get; set; }
+
+        [MaxLength(255)] public string FileName { get; set; } = string.Empty;
+        [MaxLength(255)] public string FilePath { get; set; } = string.Empty;
+        [MaxLength(80)] public string MimeType { get; set; } = string.Empty;
+
+        public long SizeBytes { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class ForumTag
+    {
+        [Key] public int Id { get; set; }
+
+        [Required, MaxLength(100)] public string Name { get; set; } = string.Empty;
+        [Required, MaxLength(100)] public string Slug { get; set; } = string.Empty;
+
+        public ICollection<ThreadTag> ThreadTags { get; set; } = new List<ThreadTag>();
+    }
+
+    public class ThreadTag
+    {
+        public int ThreadId { get; set; }
+        public ForumThread? Thread { get; set; }
+
+        public int TagId { get; set; }
+        public ForumTag? Tag { get; set; }
+    }
+
+    public class PostReaction
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int PostId { get; set; }
+        public ForumPost? Post { get; set; }
+
+        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty;
+
+        // tipos: like, smile, heart, joy, wow, love...
+        [MaxLength(20)] public string Type { get; set; } = "like";
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class ThreadSubscription
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int ThreadId { get; set; }
+        public ForumThread? Thread { get; set; }
+
+        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class PostReport
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int PostId { get; set; }
+        public ForumPost? Post { get; set; }
+
+        [Required, MaxLength(120)] public string ReporterEmail { get; set; } = string.Empty;
+        [MaxLength(300)] public string Reason { get; set; } = "inadequado";
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class ThreadVisit
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int ThreadId { get; set; }
+        public ForumThread? Thread { get; set; }
+
+        [Required, MaxLength(120)] public string UserEmail { get; set; } = string.Empty;
+
+        public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+    }
+    public class PostModerationAction
+    {
+        [Key] public int Id { get; set; }
+
+        [Required] public int PostId { get; set; }
+        public ForumPost? Post { get; set; }
+
+        // "keep" | "remove"
+        [Required, MaxLength(10)] public string Decision { get; set; } = "keep";
+        [Required, MaxLength(120)] public string ModeratorEmail { get; set; } = string.Empty;
+        [MaxLength(300)] public string? Note { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    // ========================= DTOs / VMs =========================
+
+    // Categorias
+    public sealed class CategoryCreateDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public bool IsPrivate { get; set; } = false;
+    }
+
+    public sealed class CategoryVm
+    {
+        public int Id { get; set; }
+        public string Slug { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public int ThreadsCount { get; set; }
+        public bool IsPrivate { get; set; }
+    }
+
+    // Threads
+    public sealed class ThreadCreateDto
+    {
+        public int CategoryId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string? FirstPostContent { get; set; }
+        public List<string>? Tags { get; set; }
+    }
+
+    public sealed class ThreadVm
+    {
+        public int Id { get; set; }
+        public int CategoryId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string AuthorEmail { get; set; } = string.Empty;
+        public bool IsLocked { get; set; }
+        public bool IsPinned { get; set; }
+        public int Views { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public IEnumerable<string> Tags { get; set; } = Array.Empty<string>();
+    }
+
+    // Posts
+    public sealed class PostCreateDto
+    {
+        public int ThreadId { get; set; }
+        public string Content { get; set; } = string.Empty;
+    }
+
+    public sealed class AttachmentVm
+    {
+        public int Id { get; set; }
+        public string FileName { get; set; } = string.Empty;
+        public string FilePath { get; set; } = string.Empty;
+        public string MimeType { get; set; } = "application/octet-stream";
+        public long SizeBytes { get; set; }
+    }
+
+    // PostVm com dicionário de reações
+    public sealed class PostVm
+    {
+        public int Id { get; set; }
+        public int ThreadId { get; set; }
+        public string AuthorEmail { get; set; } = string.Empty;
+        public string AuthorName { get; set; } = string.Empty;
+        public string? AuthorPhotoUrl { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+        public DateTime? EditedAt { get; set; }
+        public int Likes { get; set; }
+        public Dictionary<string, int> Reactions { get; set; } = new();
+        public IEnumerable<AttachmentVm> Attachments { get; set; } = Array.Empty<AttachmentVm>();
+    }
+    public sealed class ForumNotificationDto
+    {
+        public int ThreadId { get; set; }
+        public string ThreadTitle { get; set; } = "";
+        public int CategoryId { get; set; }
+        public DateTime LastActivityAt { get; set; }
+        public string LastPostPreview { get; set; } = "";
+        public int RecentPostsCount { get; set; }
+    }
+
+    // Denúncia / Moderação
+    public sealed class PostReportDto
+    {
+        public string Reason { get; set; } = "inadequado";
+        public string? Details { get; set; }
+    }
+
+    public sealed class ResolveReportDto
+    {
+        public string? Decision { get; set; } // "keep" | "remove"
+        public string? Moderator { get; set; }
+        public string? Note { get; set; }
+    }
+
+    public sealed class UpdateModerationActionDto
+    {
+        public string Decision { get; set; } = "keep";
+        public string? Note { get; set; }
+    }
+
+    public sealed class ModeratedPostVm
+    {
+        public int Id { get; set; }
+        public int ThreadId { get; set; }
+        public string ThreadTitle { get; set; } = string.Empty;
+        public string AuthorEmail { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+
+        public string Decision { get; set; } = "keep";
+        public string? Moderator { get; set; }
+        public string? Note { get; set; }
+        public DateTime CreatedAt { get; set; }
+
+        public int ReportsCount { get; set; }
+        public bool IsHidden { get; set; }
+        public DateTime? ReportedAt { get; set; }
+    }
+
+    // ========================= Paginação =========================
+    public sealed class PagedResult<T>
+    {
+        public IEnumerable<T> Items { get; }
+        public int Total { get; }
+        public int Page { get; }
+        public int PageSize { get; }
+
+        public PagedResult(IEnumerable<T> items, int total, int page, int pageSize)
+        {
+            Items = items;
+            Total = total;
+            Page = page;
+            PageSize = pageSize;
+        }
+    }
+
+    // ========= Configuração/Perfil do SOS =========
+    public class SosProfile
+    {
+        public int Id { get; set; }
+
+        [Required, EmailAddress, MaxLength(200)]
+        public string UserEmail { get; set; } = default!; // dono das configs
+
+        [MaxLength(500)]
+        public string? DefaultMessage { get; set; } // texto automático explicando a condição
+
+        [MaxLength(4000)]
+        public string? FirstAidInstructions { get; set; } // instruções personalizadas
+
+        // Preferências de ativação
+        public bool EnableVoiceActivation { get; set; } = true;
+        public bool EnableLongPressActivation { get; set; } = true;
+
+        // Comportamento offline
+        public bool AllowOfflineQueue { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    // ========= Contatos de Emergência =========
+    public class SosContact
+    {
+        public int Id { get; set; }
+
+        [Required, EmailAddress, MaxLength(200)]
+        public string UserEmail { get; set; } = default!; // dono do contato
+
+        [Required, MaxLength(120)]
+        public string Name { get; set; } = default!;
+
+        [EmailAddress, MaxLength(200)]
+        public string? Email { get; set; }
+
+        [MaxLength(40)]
+        public string? Phone { get; set; } // formato livre; validação fica no service/front
+
+        [MaxLength(20)]
+        public string PreferredChannel { get; set; } = "email"; // email|sms|whatsapp|call|push
+
+        public bool IsPrimary { get; set; } = false;
+        public bool IsActive { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class TwilioSettings
+    {
+        public string? AccountSid { get; set; }
+        public string? AuthToken { get; set; }
+        public string? FromSms { get; set; }        // ex: +15005550006
+        public string? FromWhatsApp { get; set; }   // ex: whatsapp:+14155238886
+        public string? FromVoice { get; set; }      // ex: +15005550006
+    }
+
+    // ========= Registro de Alerta (histórico) =========
+    public class SosAlert
+    {
+        public int Id { get; set; }
+
+        [Required, EmailAddress, MaxLength(200)]
+        public string UserEmail { get; set; } = default!; // quem acionou
+
+        [MaxLength(600)]
+        public string? Message { get; set; } // mensagem enviada (do profile ou custom)
+
+        // Localização (pode vir nulo se offline/sem permissão)
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public double? AccuracyMeters { get; set; }
+
+        [MaxLength(20)]
+        public string TriggerSource { get; set; } = "longpress"; // longpress|voice|ui|api
+
+        public bool ConfirmedByUser { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // Relacionamento: destinatários
+        public List<SosAlertRecipient> Recipients { get; set; } = new();
+    }
+
+    // ========= Destinatários do Alerta (uma linha por envio) =========
+    public class SosAlertRecipient
+    {
+        public int Id { get; set; }
+
+        [ForeignKey(nameof(SosAlert))]
+        public int SosAlertId { get; set; }
+        public SosAlert SosAlert { get; set; } = default!;
+
+        [MaxLength(120)]
+        public string? ContactName { get; set; }
+
+        [EmailAddress, MaxLength(200)]
+        public string? ContactEmail { get; set; }
+
+        [MaxLength(40)]
+        public string? ContactPhone { get; set; }
+
+        [MaxLength(20)]
+        public string Channel { get; set; } = "email"; // email|sms|whatsapp|call|push
+
+        [MaxLength(20)]
+        public string DeliveryStatus { get; set; } = "queued"; // queued|sent|delivered|failed
+
+        [MaxLength(1000)]
+        public string? DeliveryResponse { get; set; } // log/erro do provedor
+
+        public DateTime? SentAt { get; set; }
+    }
 }

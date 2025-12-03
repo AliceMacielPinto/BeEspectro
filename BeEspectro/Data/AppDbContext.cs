@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System.Text.Json;
 using BeEspectro.Models;
 using System.Text.RegularExpressions;
+using static QuestPDF.Helpers.Colors;
 
 namespace BeEspectro.Data
 {
@@ -64,7 +65,7 @@ namespace BeEspectro.Data
         public DbSet<FavoriteItem> FavoriteItems { get; set; }
         public DbSet<AiMessage> AiMessages { get; set; }
 
-        // ===== FÓRUM ===== 
+        // ===== FÓRUM =====
         public DbSet<ForumCategory> ForumCategories { get; set; }
         public DbSet<ForumThread> ForumThreads { get; set; }
         public DbSet<ForumPost> ForumPosts { get; set; }
@@ -75,6 +76,13 @@ namespace BeEspectro.Data
         public DbSet<ThreadSubscription> ThreadSubscriptions { get; set; }
         public DbSet<PostReport> PostReports { get; set; }
         public DbSet<PostModerationAction> PostModerationActions { get; set; }
+        public DbSet<ThreadVisit> ThreadVisits { get; set; }
+
+        // ===== SOS (NOVO) =====
+        public DbSet<SosProfile> SosProfiles { get; set; } = default!;
+        public DbSet<SosContact> SosContacts { get; set; } = default!;
+        public DbSet<SosAlert> SosAlerts { get; set; } = default!;
+        public DbSet<SosAlertRecipient> SosAlertRecipients { get; set; } = default!;
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
@@ -288,6 +296,107 @@ namespace BeEspectro.Data
                     Description = "Organização e divulgação de encontros e eventos.",
                     CreatedBy = "system"
                 });
+            // ===== FÓRUM: chave composta da tabela de junção =====
+            modelBuilder.Entity<ThreadTag>().HasKey(tt => new { tt.ThreadId, tt.TagId });
+
+            // ===== FÓRUM: Assinaturas (seguir tópico) =====
+            modelBuilder.Entity<ThreadSubscription>()
+                .HasIndex(s => new { s.ThreadId, s.UserEmail })
+                .IsUnique();
+            modelBuilder.Entity<ThreadSubscription>()
+                .HasOne(s => s.Thread)
+                .WithMany(t => t.Subscriptions)
+                .HasForeignKey(s => s.ThreadId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ===== FÓRUM: Reações =====
+            modelBuilder.Entity<PostReaction>()
+                .HasIndex(r => new { r.PostId, r.UserEmail, r.Type })
+                .IsUnique();
+            modelBuilder.Entity<PostReaction>()
+                .HasOne(r => r.Post)
+                .WithMany(p => p.Reactions)
+                .HasForeignKey(r => r.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ===== FÓRUM: Denúncias =====
+            modelBuilder.Entity<PostReport>()
+                .HasIndex(r => new { r.PostId, r.ReporterEmail })
+                .IsUnique();
+            modelBuilder.Entity<PostReport>()
+                .HasOne(r => r.Post)
+                .WithMany()
+                .HasForeignKey(r => r.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ===== FÓRUM: Anexos =====
+            modelBuilder.Entity<ForumAttachment>()
+                .HasOne(a => a.Post)
+                .WithMany(p => p.Attachments)
+                .HasForeignKey(a => a.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Slugs únicos
+            modelBuilder.Entity<ForumTag>().HasIndex(t => t.Slug).IsUnique();
+            modelBuilder.Entity<ForumCategory>().HasIndex(c => c.Slug).IsUnique();
+
+            // ===== Notificações / visitas =====
+            modelBuilder.Entity<ThreadVisit>()
+                .HasIndex(x => new { x.ThreadId, x.UserEmail })
+                .IsUnique();
+
+            modelBuilder.Entity<ThreadVisit>()
+                .HasOne(v => v.Thread)
+                .WithMany()
+                .HasForeignKey(v => v.ThreadId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ====== SOS: mapeamentos/índices ======
+            modelBuilder.Entity<SosProfile>(e =>
+            {
+                e.ToTable("SosProfiles");
+                e.HasIndex(x => x.UserEmail).IsUnique();
+                e.Property(x => x.UserEmail).HasMaxLength(200).IsRequired();
+                e.Property(x => x.DefaultMessage).HasMaxLength(500);
+                e.Property(x => x.FirstAidInstructions).HasMaxLength(4000);
+            });
+
+            modelBuilder.Entity<SosContact>(e =>
+            {
+                e.ToTable("SosContacts");
+                e.HasIndex(x => new { x.UserEmail, x.IsActive });
+                e.Property(x => x.UserEmail).HasMaxLength(200).IsRequired();
+                e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+                e.Property(x => x.Email).HasMaxLength(200);
+                e.Property(x => x.Phone).HasMaxLength(40);
+                e.Property(x => x.PreferredChannel).HasMaxLength(20).HasDefaultValue("email");
+            });
+
+            modelBuilder.Entity<SosAlert>(e =>
+            {
+                e.ToTable("SosAlerts");
+                e.HasIndex(x => new { x.UserEmail, x.CreatedAt });
+                e.Property(x => x.UserEmail).HasMaxLength(200).IsRequired();
+                e.Property(x => x.Message).HasMaxLength(600);
+                e.Property(x => x.TriggerSource).HasMaxLength(20).HasDefaultValue("longpress");
+                e.Property(x => x.ConfirmedByUser).HasDefaultValue(true);
+            });
+
+            modelBuilder.Entity<SosAlertRecipient>(e =>
+            {
+                e.ToTable("SosAlertRecipients");
+                e.Property(x => x.ContactName).HasMaxLength(120);
+                e.Property(x => x.ContactEmail).HasMaxLength(200);
+                e.Property(x => x.ContactPhone).HasMaxLength(40);
+                e.Property(x => x.Channel).HasMaxLength(20).HasDefaultValue("email");
+                e.Property(x => x.DeliveryStatus).HasMaxLength(20).HasDefaultValue("queued");
+                e.Property(x => x.DeliveryResponse).HasMaxLength(1000);
+
+                e.HasOne(x => x.SosAlert)
+                 .WithMany(a => a.Recipients)
+                 .HasForeignKey(x => x.SosAlertId)
+                 .OnDelete(DeleteBehavior.Cascade);
+            });
         }
     }
 }

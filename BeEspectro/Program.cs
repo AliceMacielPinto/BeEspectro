@@ -11,6 +11,8 @@ using QuestPDF.Infrastructure;
 using static System.Net.Mime.MediaTypeNames;
 using System.Text; 
 using System.Text.Json; // ler o JSON 
+using System.Linq;
+using BeEspectro.Models;
 
 // ================== BUILDER ==========
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +27,36 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // ----------------- SMTP -----------------
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailService, EmailService>();
+
+// ----------------- TWILIO / PROVEDORES SOS -----------------
+builder.Services.Configure<BeEspectro.Services.TwilioSettings>(
+    builder.Configuration.GetSection("Twilio")
+);
+
+// Decida provedores por configuração (Providers:Sms / Providers:WhatsApp / Providers:Voice)
+// Valores aceitos: "Twilio" ou "None" (padrão: None)
+var smsProvider = builder.Configuration["Providers:Sms"] ?? "None";
+var waProvider = builder.Configuration["Providers:WhatsApp"] ?? "None";
+var vcProvider = builder.Configuration["Providers:Voice"] ?? "None";
+
+// SMS
+if (smsProvider.Equals("Twilio", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<ISmsService, TwilioSmsService>();
+else
+    builder.Services.AddSingleton<ISmsService, NoopSmsService>();
+
+// WhatsApp
+if (waProvider.Equals("Twilio", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<IWhatsAppService, TwilioWhatsAppService>();
+else
+    builder.Services.AddSingleton<IWhatsAppService, NoopWhatsAppService>();
+
+// Voice (ligação com TTS)
+if (vcProvider.Equals("Twilio", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<IVoiceService, TwilioVoiceService>();
+else
+    builder.Services.AddSingleton<IVoiceService, NoopVoiceService>();
+
 
 // ----------------- CACHE -----------------
 builder.Services.AddMemoryCache();
